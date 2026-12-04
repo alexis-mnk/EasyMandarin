@@ -1,11 +1,15 @@
 package com.chinoisfacile.mandarin.data
 
+import com.chinoisfacile.mandarin.data.local.entity.DailyStudyTimeEntity
 import com.chinoisfacile.mandarin.data.local.entity.LessonEntity
 import com.chinoisfacile.mandarin.data.local.entity.UserStatsEntity
 import com.chinoisfacile.mandarin.data.local.entity.WordProgressEntity
+import com.chinoisfacile.mandarin.data.model.DailyStudyTimeBackup
 import com.chinoisfacile.mandarin.data.model.toBackup
 import com.chinoisfacile.mandarin.data.model.toBackupOrNull
+import com.chinoisfacile.mandarin.data.model.toDomain
 import com.chinoisfacile.mandarin.data.model.toEntity
+import com.chinoisfacile.mandarin.data.model.toEntityOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -97,5 +101,19 @@ class BackupSnapshotMapperTest {
         assertNotNull(unlockedBackup)
         assertEquals(true, unlockedBackup?.isUnlocked)
         assertEquals(false, unlockedBackup?.isCompleted)
+    }
+
+    @Test
+    fun dailyStudyTimeMapping_roundTripsValidEntriesAndRejectsInvalidOnes() {
+        val entity = DailyStudyTimeEntity(date = "2026-12-04", durationSeconds = 1_250L)
+        val backup = entity.toBackup()
+        assertEquals("2026-12-04", backup.date)
+        assertEquals(1_250L, backup.durationSeconds)
+        assertEquals(entity, backup.toEntityOrNull())
+        assertEquals(1_250L, entity.toDomain().durationSeconds)
+
+        assertNull(DailyStudyTimeBackup(date = "2026-12-04", durationSeconds = 0L).toEntityOrNull())
+        assertNull(DailyStudyTimeBackup(date = "2026-12-04", durationSeconds = -5L).toEntityOrNull())
+        assertNull(DailyStudyTimeBackup(date = "invalid-date", durationSeconds = 60L).toEntityOrNull())
     }
 }

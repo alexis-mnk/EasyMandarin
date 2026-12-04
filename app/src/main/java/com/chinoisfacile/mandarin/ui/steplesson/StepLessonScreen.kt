@@ -36,7 +36,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
@@ -66,12 +65,17 @@ import com.chinoisfacile.mandarin.data.model.VocabWord
 import com.chinoisfacile.mandarin.domain.audio.TtsStatus
 import com.chinoisfacile.mandarin.domain.progression.StepLessonCardItem
 import com.chinoisfacile.mandarin.ui.components.AudioControlButtons
+import com.chinoisfacile.mandarin.ui.components.CircularIconButton
 import com.chinoisfacile.mandarin.ui.components.InteractiveExampleSentence
+import com.chinoisfacile.mandarin.ui.components.KyotoGradientProgressBar
+import com.chinoisfacile.mandarin.ui.components.PrimaryPillButton
+import com.chinoisfacile.mandarin.ui.components.SecondaryPillButton
 import com.chinoisfacile.mandarin.ui.components.ToneColoredHanziText
 import com.chinoisfacile.mandarin.ui.components.ToneColoredPinyinText
 import com.chinoisfacile.mandarin.ui.components.TtsMissingBanner
 import com.chinoisfacile.mandarin.ui.components.buildToneColoredPinyinAnnotatedString
 import com.chinoisfacile.mandarin.ui.theme.CjkTextStyles
+import com.chinoisfacile.mandarin.ui.theme.EditorialTextStyles
 import com.chinoisfacile.mandarin.ui.theme.MandarinTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -153,15 +157,15 @@ fun StepLessonScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.step_lesson_back_cd),
-                            )
-                        }
+                        CircularIconButton(
+                            icon = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.step_lesson_back_cd),
+                            onClick = onBack,
+                        )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = uiState.stepTitle,
@@ -179,12 +183,11 @@ fun StepLessonScreen(
                         }
                         if (uiState.isLessonCompleted) {
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(50),
                                 color = extended.successContainer,
-                                modifier = Modifier.padding(end = 8.dp),
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
@@ -192,11 +195,11 @@ fun StepLessonScreen(
                                         imageVector = Icons.Default.Check,
                                         contentDescription = null,
                                         tint = extended.onSuccessContainer,
-                                        modifier = Modifier.size(16.dp),
+                                        modifier = Modifier.size(15.dp),
                                     )
                                     Text(
                                         text = stringResource(R.string.step_lesson_completed_badge),
-                                        style = MaterialTheme.typography.labelLarge,
+                                        style = EditorialTextStyles.Badge,
                                         color = extended.onSuccessContainer,
                                     )
                                 }
@@ -215,7 +218,7 @@ fun StepLessonScreen(
                     SingleChoiceSegmentedButtonRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
+                            .padding(horizontal = 20.dp),
                     ) {
                         modeOptions.forEachIndexed { index, (mode, labelRes) ->
                             SegmentedButton(
@@ -331,7 +334,7 @@ private fun StepLessonCardsContent(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 20.dp, vertical = 8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -339,15 +342,23 @@ private fun StepLessonCardsContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(50),
                     color = if (isGrammarCard) {
                         extended.learningContainer
                     } else {
                         MaterialTheme.colorScheme.secondaryContainer
                     },
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (isGrammarCard) {
+                            extended.learning.copy(alpha = 0.35f)
+                        } else {
+                            MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)
+                        },
+                    ),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
@@ -367,7 +378,7 @@ private fun StepLessonCardsContent(
                                     R.string.step_lesson_word_badge
                                 },
                             ),
-                            style = MaterialTheme.typography.labelLarge,
+                            style = EditorialTextStyles.Badge,
                             color = if (isGrammarCard) {
                                 extended.onLearningContainer
                             } else {
@@ -382,15 +393,14 @@ private fun StepLessonCardsContent(
                         uiState.safeCardIndex + 1,
                         deckSize,
                     ),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = EditorialTextStyles.Counter,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Spacer(modifier = Modifier.height(6.dp))
-            LinearProgressIndicator(
-                progress = { (uiState.safeCardIndex + 1).toFloat() / deckSize.coerceAtLeast(1) },
-                modifier = Modifier.fillMaxWidth(),
-                color = if (isGrammarCard) extended.learning else MaterialTheme.colorScheme.primary,
+            KyotoGradientProgressBar(
+                progress = (uiState.safeCardIndex + 1).toFloat() / deckSize.coerceAtLeast(1),
+                height = 8.dp,
             )
         }
 
@@ -398,8 +408,8 @@ private fun StepLessonCardsContent(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(scrollState)
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             when (item) {
                 is StepLessonCardItem.WordCard -> {
@@ -427,74 +437,53 @@ private fun StepLessonCardsContent(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedButton(
+                SecondaryPillButton(
+                    text = stringResource(R.string.step_lesson_prev),
                     onClick = onPreviousCard,
                     enabled = uiState.canGoPrevious,
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.step_lesson_prev),
-                        modifier = Modifier.padding(vertical = 4.dp),
-                    )
-                }
+                )
 
                 when {
                     !uiState.isOnLastCard -> {
-                        Button(
+                        PrimaryPillButton(
+                            text = stringResource(R.string.step_lesson_next),
                             onClick = onNextCard,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.step_lesson_next),
-                                modifier = Modifier.padding(vertical = 4.dp),
-                            )
-                        }
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(50.dp),
+                        )
                     }
 
                     !uiState.isLessonCompleted -> {
-                        Button(
+                        PrimaryPillButton(
+                            text = stringResource(R.string.step_lesson_complete_cta),
                             onClick = onCompleteLesson,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.step_lesson_complete_cta),
-                                modifier = Modifier.padding(vertical = 4.dp),
-                            )
-                        }
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(50.dp),
+                        )
                     }
 
                     else -> {
-                        Button(
+                        PrimaryPillButton(
+                            text = stringResource(
+                                R.string.step_lesson_launch_quiz,
+                                uiState.orderIndex,
+                            ),
+                            icon = Icons.Default.PlayArrow,
                             onClick = onStartQuiz,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(
-                                    R.string.step_lesson_launch_quiz,
-                                    uiState.orderIndex,
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(vertical = 4.dp),
-                            )
-                        }
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(50.dp),
+                        )
                     }
                 }
             }
@@ -502,8 +491,10 @@ private fun StepLessonCardsContent(
             if (uiState.isLessonCompleted && !uiState.isOnLastCard) {
                 FilledTonalButton(
                     onClick = onStartQuiz,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(50),
                 ) {
                     Icon(
                         imageVector = Icons.Default.PlayArrow,
@@ -534,9 +525,10 @@ private fun WordDeckCards(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(1.dp, MandarinTheme.extendedColors.cardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
             modifier = Modifier
@@ -582,6 +574,8 @@ private fun WordDeckCards(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
         ),
+        border = BorderStroke(1.dp, MandarinTheme.extendedColors.cardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
             modifier = Modifier
@@ -639,8 +633,8 @@ private fun GrammarPatternCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(width = 1.5.dp, color = extended.learning),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(width = 1.dp, color = extended.learning.copy(alpha = 0.45f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
             modifier = Modifier
@@ -779,7 +773,7 @@ private fun StepLessonListContent(
     Column(modifier = modifier.fillMaxWidth()) {
         LazyColumn(
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (uiState.grammarNotes.isNotEmpty()) {
@@ -829,39 +823,24 @@ private fun StepLessonListContent(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 20.dp, vertical = 14.dp),
         ) {
             if (!uiState.isLessonCompleted) {
-                Button(
+                PrimaryPillButton(
+                    text = stringResource(R.string.step_lesson_complete_cta),
                     onClick = onCompleteLesson,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.step_lesson_complete_cta),
-                        modifier = Modifier.padding(vertical = 4.dp),
-                    )
-                }
+                )
             } else {
-                Button(
+                PrimaryPillButton(
+                    text = stringResource(
+                        R.string.step_lesson_launch_quiz,
+                        uiState.orderIndex,
+                    ),
+                    icon = Icons.Default.PlayArrow,
                     onClick = onStartQuiz,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(
-                            R.string.step_lesson_launch_quiz,
-                            uiState.orderIndex,
-                        ),
-                        modifier = Modifier.padding(vertical = 4.dp),
-                    )
-                }
+                )
             }
         }
     }
@@ -879,8 +858,10 @@ private fun StepWordListCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, extended.cardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
             modifier = Modifier

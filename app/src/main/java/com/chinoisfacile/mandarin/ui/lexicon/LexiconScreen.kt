@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,9 +62,11 @@ import com.chinoisfacile.mandarin.data.model.WordWithProgress
 import com.chinoisfacile.mandarin.domain.audio.TtsStatus
 import com.chinoisfacile.mandarin.domain.lexicon.LexiconFilter
 import com.chinoisfacile.mandarin.domain.lexicon.LexiconStatusFilter
+import com.chinoisfacile.mandarin.ui.components.CircularIconButton
 import com.chinoisfacile.mandarin.ui.components.HskLevelSelector
 import com.chinoisfacile.mandarin.ui.components.SegmentedMasteryBar
 import com.chinoisfacile.mandarin.ui.components.ToneColoredPinyinText
+import com.chinoisfacile.mandarin.ui.theme.EditorialTextStyles
 import com.chinoisfacile.mandarin.ui.theme.MandarinTheme
 import java.time.LocalDate
 
@@ -107,9 +110,9 @@ fun LexiconScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 20.dp),
     ) {
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -123,24 +126,24 @@ fun LexiconScreen(
                     uiState.counts.all,
                 ),
                 style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.weight(1f),
             )
 
-            IconButton(onClick = viewModel::onToggleViewMode) {
-                Icon(
-                    imageVector = if (uiState.viewMode == LexiconViewMode.GRID) {
-                        Icons.AutoMirrored.Filled.ViewList
+            CircularIconButton(
+                icon = if (uiState.viewMode == LexiconViewMode.GRID) {
+                    Icons.AutoMirrored.Filled.ViewList
+                } else {
+                    Icons.Default.GridView
+                },
+                contentDescription = stringResource(
+                    if (uiState.viewMode == LexiconViewMode.GRID) {
+                        R.string.lexicon_switch_to_list_cd
                     } else {
-                        Icons.Default.GridView
+                        R.string.lexicon_switch_to_grid_cd
                     },
-                    contentDescription = stringResource(
-                        if (uiState.viewMode == LexiconViewMode.GRID) {
-                            R.string.lexicon_switch_to_list_cd
-                        } else {
-                            R.string.lexicon_switch_to_grid_cd
-                        },
-                    ),
-                )
-            }
+                ),
+                onClick = viewModel::onToggleViewMode,
+            )
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -166,19 +169,19 @@ fun LexiconScreen(
         ) {
             Text(
                 text = stringResource(R.string.stats_mastered_count, uiState.counts.mastered),
-                style = MaterialTheme.typography.bodyMedium,
+                style = EditorialTextStyles.Counter,
                 color = MandarinTheme.extendedColors.success,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
                 text = stringResource(R.string.stats_learning_count, uiState.counts.learning),
-                style = MaterialTheme.typography.bodyMedium,
+                style = EditorialTextStyles.Counter,
                 color = MandarinTheme.extendedColors.learning,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
                 text = stringResource(R.string.stats_new_count, uiState.counts.newCount),
-                style = MaterialTheme.typography.bodyMedium,
+                style = EditorialTextStyles.Counter,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -231,7 +234,7 @@ fun LexiconScreen(
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(3),
                         modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(bottom = 16.dp),
+                        contentPadding = PaddingValues(bottom = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -253,7 +256,8 @@ fun LexiconScreen(
                 LexiconViewMode.COMPACT_LIST -> {
                     LazyColumn(
                         modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(bottom = 16.dp),
+                        contentPadding = PaddingValues(bottom = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(
                             items = uiState.filteredWords,
@@ -267,9 +271,6 @@ fun LexiconScreen(
                                 audioReady = audioReady,
                                 onClick = { viewModel.onWordClick(item.word.id) },
                                 onPlay = { viewModel.onPlayNormal(item.word.hanzi) },
-                            )
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
                             )
                         }
                     }
@@ -298,10 +299,31 @@ private fun StatusFilterRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(entries, key = { it.first.name }) { (filter, label) ->
+            val isSelected = filter == selectedFilter
             FilterChip(
-                selected = filter == selectedFilter,
+                selected = isSelected,
                 onClick = { onSelectFilter(filter) },
-                label = { Text(text = label) },
+                shape = RoundedCornerShape(50),
+                label = {
+                    Text(
+                        text = label,
+                        style = EditorialTextStyles.Badge,
+                    )
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = isSelected,
+                    borderColor = MandarinTheme.extendedColors.cardBorder,
+                    selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                    borderWidth = 1.dp,
+                    selectedBorderWidth = 1.dp,
+                ),
             )
         }
     }
@@ -332,7 +354,7 @@ private fun statusColorsFor(
         )
         else -> Triple(
             MaterialTheme.colorScheme.surface,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
+            extended.cardBorder,
             extended.neutral,
         )
     }
@@ -356,9 +378,9 @@ private fun LexiconGridTile(
         modifier = Modifier
             .fillMaxWidth()
             .height(100.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(18.dp),
         color = bgColor,
         border = BorderStroke(1.dp, borderColor),
     ) {
@@ -418,54 +440,68 @@ private fun LexiconCompactRow(
 ) {
     val (_, _, dotColor) = statusColorsFor(item, todayEpochDay)
 
-    Row(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp, horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MandarinTheme.extendedColors.cardBorder),
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .size(9.dp)
-                .clip(CircleShape)
-                .background(dotColor),
-        )
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(
-            text = item.word.hanzi,
-            style = MaterialTheme.typography.titleMedium,
-            fontSize = 18.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        ToneColoredPinyinText(
-            pinyin = item.word.pinyin,
-            toneColorsEnabled = toneColorsEnabled,
-            style = MaterialTheme.typography.bodyMedium,
-            fallbackColor = MaterialTheme.colorScheme.primary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(
-            text = item.word.english,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        IconButton(
-            onClick = onPlay,
-            enabled = audioReady,
-            modifier = Modifier.size(36.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                contentDescription = stringResource(R.string.audio_listen_word),
-                modifier = Modifier.size(20.dp),
+            Box(
+                modifier = Modifier
+                    .size(9.dp)
+                    .clip(CircleShape)
+                    .background(dotColor),
             )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = item.word.hanzi,
+                style = MaterialTheme.typography.titleMedium,
+                fontSize = 18.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            ToneColoredPinyinText(
+                pinyin = item.word.pinyin,
+                toneColorsEnabled = toneColorsEnabled,
+                style = MaterialTheme.typography.bodyMedium,
+                fallbackColor = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = item.word.english,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Surface(
+                onClick = onPlay,
+                enabled = audioReady,
+                modifier = Modifier.size(34.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                        contentDescription = stringResource(R.string.audio_listen_word),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -478,9 +514,9 @@ private fun CompactSearchBar(
 ) {
     Surface(
         modifier = modifier.height(48.dp),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = BorderStroke(1.dp, MandarinTheme.extendedColors.cardBorder),
     ) {
         Row(
             modifier = Modifier

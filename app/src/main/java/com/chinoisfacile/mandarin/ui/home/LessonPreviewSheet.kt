@@ -1,5 +1,6 @@
 package com.chinoisfacile.mandarin.ui.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -16,9 +17,7 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -29,11 +28,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.chinoisfacile.mandarin.R
 import com.chinoisfacile.mandarin.data.model.LessonSummary
+import com.chinoisfacile.mandarin.ui.components.PrimaryPillButton
+import com.chinoisfacile.mandarin.ui.components.SecondaryPillButton
 import com.chinoisfacile.mandarin.ui.theme.CjkTextStyles
+import com.chinoisfacile.mandarin.ui.theme.EditorialTextStyles
 import com.chinoisfacile.mandarin.ui.theme.MandarinTheme
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -87,18 +88,25 @@ fun LessonPreviewSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(R.string.hsk_level_chip, lesson.hskLevel),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, extended.cardBorder),
+                ) {
+                    Text(
+                        text = stringResource(R.string.hsk_level_chip, lesson.hskLevel),
+                        style = EditorialTextStyles.Badge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(50),
                     color = badgeBg,
                 ) {
                     Text(
                         text = statusText,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = EditorialTextStyles.Badge,
                         color = badgeFg,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
@@ -129,8 +137,9 @@ fun LessonPreviewSheet(
                 ) {
                     lesson.previewHanzi.forEach { hanzi ->
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                            border = BorderStroke(1.dp, extended.cardBorder),
                         ) {
                             Text(
                                 text = hanzi,
@@ -148,65 +157,46 @@ fun LessonPreviewSheet(
             when {
                 lesson.isUnlocked -> {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
+                        PrimaryPillButton(
+                            text = stringResource(
+                                if (lesson.isCompleted) R.string.home_lesson_replay else R.string.home_lesson_start,
+                            ),
+                            icon = if (lesson.isCompleted) {
+                                Icons.Default.Replay
+                            } else {
+                                Icons.Default.PlayArrow
+                            },
                             onClick = {
                                 onDismiss()
                                 onStartLesson(lesson.id)
                             },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (lesson.isCompleted) {
-                                    Icons.Default.Replay
-                                } else {
-                                    Icons.Default.PlayArrow
-                                },
-                                contentDescription = null,
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(
-                                    if (lesson.isCompleted) R.string.home_lesson_replay else R.string.home_lesson_start,
-                                ),
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(vertical = 4.dp),
-                            )
-                        }
+                        )
 
                         if (lesson.isStepLessonUnlocked || lesson.isStepLessonCompleted) {
-                            FilledTonalButton(
+                            SecondaryPillButton(
+                                text = stringResource(
+                                    R.string.home_review_step_lesson,
+                                    lesson.orderIndex,
+                                ),
+                                icon = Icons.AutoMirrored.Rounded.MenuBook,
                                 onClick = {
                                     onDismiss()
                                     onOpenStepLesson()
                                 },
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                                    contentDescription = null,
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = stringResource(
-                                        R.string.home_review_step_lesson,
-                                        lesson.orderIndex,
-                                    ),
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(vertical = 4.dp),
-                                )
-                            }
+                            )
                         }
                     }
                 }
 
                 lesson.isStepLessonUnlocked -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(16.dp),
                             color = extended.lessonNodeContainer,
+                            border = BorderStroke(1.dp, extended.cardBorder),
                         ) {
                             Row(
                                 modifier = Modifier.padding(14.dp),
@@ -226,36 +216,27 @@ fun LessonPreviewSheet(
                             }
                         }
 
-                        FilledTonalButton(
+                        PrimaryPillButton(
+                            text = stringResource(
+                                R.string.home_open_step_lesson,
+                                lesson.orderIndex,
+                            ),
+                            icon = Icons.AutoMirrored.Rounded.MenuBook,
                             onClick = {
                                 onDismiss()
                                 onOpenStepLesson()
                             },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                                contentDescription = null,
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(
-                                    R.string.home_open_step_lesson,
-                                    lesson.orderIndex,
-                                ),
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(vertical = 4.dp),
-                            )
-                        }
+                        )
                     }
                 }
 
                 else -> {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = extended.neutralContainer,
+                        border = BorderStroke(1.dp, extended.cardBorder),
                     ) {
                         Row(
                             modifier = Modifier.padding(14.dp),

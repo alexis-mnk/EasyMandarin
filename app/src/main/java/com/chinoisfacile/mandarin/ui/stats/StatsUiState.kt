@@ -4,6 +4,8 @@ import androidx.compose.runtime.Immutable
 import com.chinoisfacile.mandarin.data.model.HskLevelMastery
 import com.chinoisfacile.mandarin.data.model.UserStats
 import com.chinoisfacile.mandarin.domain.srs.StudyDayStatus
+import com.chinoisfacile.mandarin.domain.time.StudyTimePeriod
+import com.chinoisfacile.mandarin.domain.time.StudyTimeSummary
 
 @Immutable
 data class StatsUiState(
@@ -20,4 +22,12 @@ data class StatsUiState(
     val focusLevel: HskLevelMastery? = null,
     val quickReviewTargetLevel: Int? = null,
     val levelsWithDueCount: Int = 0,
+    val selectedStudyTimePeriod: StudyTimePeriod = StudyTimePeriod.TODAY,
+    val studyTimeSummary: StudyTimeSummary = StudyTimeSummary(
+        period = StudyTimePeriod.TODAY,
+        totalSeconds = 0L,
+        averagePerDaySeconds = null,
+        activeDaysCount = 0,
+    ),
+    val totalStudyTimeSeconds: Long = 0L,
 )

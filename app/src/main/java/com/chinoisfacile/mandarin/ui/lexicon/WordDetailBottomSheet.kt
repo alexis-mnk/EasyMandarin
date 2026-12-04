@@ -1,5 +1,6 @@
 package com.chinoisfacile.mandarin.ui.lexicon
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,9 +40,11 @@ import com.chinoisfacile.mandarin.data.model.WordWithProgress
 import com.chinoisfacile.mandarin.domain.lexicon.LexiconFilter
 import com.chinoisfacile.mandarin.ui.components.AudioControlButtons
 import com.chinoisfacile.mandarin.ui.components.InteractiveExampleSentence
+import com.chinoisfacile.mandarin.ui.components.MetricPillRow
 import com.chinoisfacile.mandarin.ui.components.ToneColoredHanziText
 import com.chinoisfacile.mandarin.ui.components.ToneColoredPinyinText
 import com.chinoisfacile.mandarin.ui.theme.CjkTextStyles
+import com.chinoisfacile.mandarin.ui.theme.EditorialTextStyles
 import com.chinoisfacile.mandarin.ui.theme.MandarinTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -101,18 +104,25 @@ fun WordDetailBottomSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(R.string.hsk_level_chip, item.word.hskLevel),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, extended.cardBorder),
+                ) {
+                    Text(
+                        text = stringResource(R.string.hsk_level_chip, item.word.hskLevel),
+                        style = EditorialTextStyles.Badge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(50),
                     color = badgeBg,
                 ) {
                     Text(
                         text = badgeLabel,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = EditorialTextStyles.Badge,
                         color = badgeFg,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
@@ -160,12 +170,14 @@ fun WordDetailBottomSheet(
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                 ),
+                border = BorderStroke(1.dp, extended.cardBorder),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         text = stringResource(R.string.lexicon_detail_example_title),
                         style = MaterialTheme.typography.labelLarge,
@@ -216,14 +228,16 @@ fun WordDetailBottomSheet(
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                 ),
+                border = BorderStroke(1.dp, extended.cardBorder),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
                         text = stringResource(R.string.lexicon_detail_sm2_title),
@@ -242,54 +256,33 @@ fun WordDetailBottomSheet(
                             (item.nextReviewEpochDay - todayEpochDay).toInt(),
                         )
                     }
-                    Sm2Row(
+                    MetricPillRow(
                         label = stringResource(R.string.lexicon_detail_next_review),
                         value = nextReviewText,
+                        valueContainerColor = MaterialTheme.colorScheme.surface,
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-                    Sm2Row(
+                    HorizontalDivider(color = extended.cardBorder.copy(alpha = 0.6f))
+                    MetricPillRow(
                         label = stringResource(R.string.lexicon_detail_correct_wrong),
                         value = stringResource(
                             R.string.lexicon_detail_correct_wrong_value,
                             item.correctCount,
                             item.wrongCount,
                         ),
+                        valueContainerColor = MaterialTheme.colorScheme.surface,
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-                    Sm2Row(
+                    HorizontalDivider(color = extended.cardBorder.copy(alpha = 0.6f))
+                    MetricPillRow(
                         label = stringResource(R.string.lexicon_detail_repetitions),
                         value = stringResource(
                             R.string.lexicon_detail_repetitions_value,
                             item.repetitions,
                             item.intervalDays,
                         ),
+                        valueContainerColor = MaterialTheme.colorScheme.surface,
                     )
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun Sm2Row(
-    label: String,
-    value: String,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
     }
 }

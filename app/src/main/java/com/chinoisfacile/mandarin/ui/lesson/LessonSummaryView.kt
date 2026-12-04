@@ -1,5 +1,6 @@
 package com.chinoisfacile.mandarin.ui.lesson
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,7 +34,9 @@ import androidx.compose.ui.unit.dp
 import com.chinoisfacile.mandarin.R
 import com.chinoisfacile.mandarin.data.model.SessionCompletionSummary
 import com.chinoisfacile.mandarin.data.model.WordReviewSummary
+import com.chinoisfacile.mandarin.ui.components.PrimaryPillButton
 import com.chinoisfacile.mandarin.ui.theme.CjkTextStyles
+import com.chinoisfacile.mandarin.ui.theme.EditorialTextStyles
 import com.chinoisfacile.mandarin.ui.theme.MandarinTheme
 
 @Composable
@@ -46,7 +49,7 @@ fun LessonSummaryView(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(16.dp),
+            .padding(horizontal = 20.dp, vertical = 18.dp),
     ) {
         LazyColumn(
             modifier = Modifier.weight(1f),
@@ -151,18 +154,13 @@ fun LessonSummaryView(
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
-        Button(
+        PrimaryPillButton(
+            text = stringResource(R.string.summary_done_button),
             onClick = onDone,
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.summary_done_button),
-                modifier = Modifier.padding(vertical = 4.dp),
-            )
-        }
+        )
     }
 }
 
@@ -174,8 +172,10 @@ private fun SummaryStatCard(
 ) {
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MandarinTheme.extendedColors.cardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
             modifier = Modifier
@@ -185,7 +185,7 @@ private fun SummaryStatCard(
         ) {
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleLarge,
+                style = EditorialTextStyles.StatValue,
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Center,
             )
@@ -210,13 +210,15 @@ private fun ReviewedWordCard(item: WordReviewSummary) {
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MandarinTheme.extendedColors.cardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -242,12 +244,19 @@ private fun ReviewedWordCard(item: WordReviewSummary) {
                 )
             }
 
-            Text(
-                text = intervalText,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                border = BorderStroke(1.dp, MandarinTheme.extendedColors.cardBorder),
+            ) {
+                Text(
+                    text = intervalText,
+                    style = EditorialTextStyles.Badge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
         }
     }
 }

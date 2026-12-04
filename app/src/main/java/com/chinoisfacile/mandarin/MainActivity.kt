@@ -9,6 +9,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.chinoisfacile.mandarin.data.model.ThemeMode
 import com.chinoisfacile.mandarin.ui.navigation.AppNavHost
@@ -20,6 +22,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val container = (application as MandarinApplication).container
+        lifecycle.addObserver(
+            object : DefaultLifecycleObserver {
+                override fun onStart(owner: LifecycleOwner) {
+                    container.studyTimeTracker.onForeground()
+                }
+
+                override fun onStop(owner: LifecycleOwner) {
+                    container.studyTimeTracker.onBackground()
+                }
+            },
+        )
         setContent {
             val themeMode by container.repository.observeThemeMode()
                 .collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)

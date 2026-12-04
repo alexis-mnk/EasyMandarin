@@ -10,22 +10,12 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -101,56 +91,45 @@ fun AppNavHost(
         }
     }
 
+    val navItems = remember {
+        listOf(
+            CapsuleNavItem(
+                route = Routes.HOME,
+                labelRes = R.string.nav_home,
+                icon = NavIconPath,
+                activeIcon = NavIconPathActive,
+            ),
+            CapsuleNavItem(
+                route = Routes.LEXICON,
+                labelRes = R.string.nav_lexicon,
+                icon = NavIconLexicon,
+                activeIcon = NavIconLexiconActive,
+            ),
+            CapsuleNavItem(
+                route = Routes.STATS,
+                labelRes = R.string.nav_stats,
+                icon = NavIconProgress,
+                activeIcon = NavIconProgressActive,
+            ),
+            CapsuleNavItem(
+                route = Routes.SETTINGS,
+                labelRes = R.string.nav_settings,
+                icon = NavIconSettings,
+                activeIcon = NavIconSettingsActive,
+            ),
+        )
+    }
+
     Scaffold(
         modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar {
-                    NavigationBarItem(
-                        selected = currentRoute == Routes.HOME,
-                        onClick = { navigateToTab(Routes.HOME) },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Default.Explore,
-                                contentDescription = null,
-                            )
-                        },
-                        label = { Text(text = stringResource(R.string.nav_home)) },
-                    )
-                    NavigationBarItem(
-                        selected = currentRoute == Routes.LEXICON,
-                        onClick = { navigateToTab(Routes.LEXICON) },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.MenuBook,
-                                contentDescription = null,
-                            )
-                        },
-                        label = { Text(text = stringResource(R.string.nav_lexicon)) },
-                    )
-                    NavigationBarItem(
-                        selected = currentRoute == Routes.STATS,
-                        onClick = { navigateToTab(Routes.STATS) },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Default.BarChart,
-                                contentDescription = null,
-                            )
-                        },
-                        label = { Text(text = stringResource(R.string.nav_stats)) },
-                    )
-                    NavigationBarItem(
-                        selected = currentRoute == Routes.SETTINGS,
-                        onClick = { navigateToTab(Routes.SETTINGS) },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Default.Settings,
-                                contentDescription = null,
-                            )
-                        },
-                        label = { Text(text = stringResource(R.string.nav_settings)) },
-                    )
-                }
+                FloatingCapsuleNavBar(
+                    items = navItems,
+                    currentRoute = currentRoute,
+                    onSelectRoute = navigateToTab,
+                )
             }
         },
     ) { innerPadding ->
@@ -201,9 +180,6 @@ fun AppNavHost(
                 StatsScreen(
                     viewModel = viewModel,
                     onOpenLevelInLexicon = { navigateToTab(Routes.LEXICON) },
-                    onStartQuickReview = { hskLevel ->
-                        navController.navigate(Routes.quickReviewRoute(hskLevel))
-                    },
                 )
             }
 

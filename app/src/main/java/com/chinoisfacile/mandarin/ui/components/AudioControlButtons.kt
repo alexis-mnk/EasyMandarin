@@ -1,5 +1,6 @@
 package com.chinoisfacile.mandarin.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.SlowMotionVideo
@@ -23,6 +25,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.chinoisfacile.mandarin.R
+import com.chinoisfacile.mandarin.ui.theme.EditorialTextStyles
+import com.chinoisfacile.mandarin.ui.theme.MandarinTheme
 
 @Composable
 fun AudioControlButtons(
@@ -31,6 +35,9 @@ fun AudioControlButtons(
     onPlaySlow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val extended = MandarinTheme.extendedColors
+    val pillShape = RoundedCornerShape(50)
+
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -41,10 +48,15 @@ fun AudioControlButtons(
             modifier = Modifier
                 .weight(1f)
                 .height(44.dp),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+            shape = pillShape,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             colors = ButtonDefaults.filledTonalButtonColors(
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ),
+            border = BorderStroke(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.28f),
             ),
         ) {
             Icon(
@@ -55,6 +67,7 @@ fun AudioControlButtons(
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = stringResource(R.string.audio_play_normal),
+                style = EditorialTextStyles.Badge,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
@@ -67,7 +80,9 @@ fun AudioControlButtons(
             modifier = Modifier
                 .weight(1f)
                 .height(44.dp),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+            shape = pillShape,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            border = BorderStroke(width = 1.dp, color = extended.cardBorder),
         ) {
             Icon(
                 imageVector = Icons.Default.SlowMotionVideo,
@@ -77,6 +92,7 @@ fun AudioControlButtons(
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = stringResource(R.string.audio_play_slow),
+                style = EditorialTextStyles.Badge,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,

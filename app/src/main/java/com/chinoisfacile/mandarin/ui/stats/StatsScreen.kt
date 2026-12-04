@@ -23,11 +23,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.TrackChanges
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -43,6 +42,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -52,10 +53,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.chinoisfacile.mandarin.R
 import com.chinoisfacile.mandarin.data.model.HskLevelMastery
 import com.chinoisfacile.mandarin.domain.srs.StudyDayStatus
+import com.chinoisfacile.mandarin.domain.time.StudyTimeAggregator
+import com.chinoisfacile.mandarin.domain.time.StudyTimePeriod
+import com.chinoisfacile.mandarin.domain.time.StudyTimeSummary
+import com.chinoisfacile.mandarin.ui.components.MetricPillRow
+import com.chinoisfacile.mandarin.ui.theme.DarkSageSuccess
+import com.chinoisfacile.mandarin.ui.theme.EditorialTextStyles
+import com.chinoisfacile.mandarin.ui.theme.KyotoPersimmon
 import com.chinoisfacile.mandarin.ui.theme.MandarinTheme
 import java.text.NumberFormat
 import java.util.Locale
@@ -64,7 +73,6 @@ import java.util.Locale
 fun StatsScreen(
     viewModel: StatsViewModel,
     onOpenLevelInLexicon: (Int) -> Unit,
-    onStartQuickReview: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -85,8 +93,8 @@ fun StatsScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(start = 20.dp, top = 18.dp, end = 20.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item(key = "stats_header", contentType = "header") {
             Text(
@@ -100,22 +108,13 @@ fun StatsScreen(
                 currentStreak = uiState.stats.currentStreak,
                 longestStreak = uiState.stats.longestStreak,
                 lastSevenDays = uiState.lastSevenDays,
-                wordsStarted = uiState.totalMasteredCount + uiState.totalLearningCount,
+                selectedPeriod = uiState.selectedStudyTimePeriod,
+                studyTimeSummary = uiState.studyTimeSummary,
+                totalStudyTimeSeconds = uiState.totalStudyTimeSeconds,
+                onSelectPeriod = viewModel::onSelectStudyTimePeriod,
                 averageAccuracyPercent = uiState.averageAccuracyPercent,
                 sessionsCompleted = uiState.stats.sessionsCompleted,
             )
-        }
-
-        val quickReviewTarget = uiState.quickReviewTargetLevel
-        if (uiState.totalDueCount > 0 && quickReviewTarget != null) {
-            item(key = "stats_quick_review", contentType = "quick_review") {
-                QuickReviewBanner(
-                    dueCount = uiState.totalDueCount,
-                    targetHskLevel = quickReviewTarget,
-                    showTargetLevel = uiState.levelsWithDueCount > 1,
-                    onClick = { onStartQuickReview(quickReviewTarget) },
-                )
-            }
         }
 
         val focusLevel = uiState.focusLevel ?: uiState.levels.firstOrNull()
@@ -142,22 +141,58 @@ private fun ProgressHeroCard(
     currentStreak: Int,
     longestStreak: Int,
     lastSevenDays: List<StudyDayStatus>,
-    wordsStarted: Int,
+    selectedPeriod: StudyTimePeriod,
+    studyTimeSummary: StudyTimeSummary,
+    totalStudyTimeSeconds: Long,
+    onSelectPeriod: (StudyTimePeriod) -> Unit,
     averageAccuracyPercent: Int?,
     sessionsCompleted: Int,
 ) {
     val extended = MandarinTheme.extendedColors
     val streakActive = currentStreak > 0
+    val formattedPeriodDuration = remember(studyTimeSummary.totalSeconds) {
+        StudyTimeAggregator.formatDuration(studyTimeSummary.totalSeconds)
+    }
+    val formattedTotalDuration = remember(totalStudyTimeSeconds) {
+        StudyTimeAggregator.formatDuration(totalStudyTimeSeconds)
+    }
+    val periodOptions = remember {
+        listOf(
+            StudyTimePeriod.TODAY to R.string.stats_study_time_period_today,
+            StudyTimePeriod.WEEK to R.string.stats_study_time_period_week,
+            StudyTimePeriod.MONTH to R.string.stats_study_time_period_month,
+            StudyTimePeriod.YEAR to R.string.stats_study_time_period_year,
+            StudyTimePeriod.ALL_TIME to R.string.stats_study_time_period_all,
+        )
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (extended.isDark) {
+                extended.cardBorder
+            } else {
+                extended.bannerAccent.copy(alpha = 0.28f)
+            },
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            extended.bannerGradientStart,
+                            extended.bannerGradientEnd,
+                        ),
+                    ),
+                )
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -171,24 +206,26 @@ private fun ProgressHeroCard(
                     Icon(
                         imageVector = Icons.Rounded.LocalFireDepartment,
                         contentDescription = null,
-                        tint = if (streakActive) extended.due else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (streakActive) KyotoPersimmon else extended.onBanner.copy(alpha = 0.6f),
                         modifier = Modifier.size(26.dp),
                     )
                     Text(
                         text = stringResource(R.string.stats_streak_days_title, currentStreak),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
+                        color = extended.onBanner,
                     )
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(50),
+                    color = Color.White.copy(alpha = 0.10f),
+                    border = BorderStroke(1.dp, extended.bannerAccent.copy(alpha = 0.45f)),
                 ) {
                     Text(
                         text = stringResource(R.string.stats_best_streak_short, longestStreak),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = EditorialTextStyles.Badge,
+                        color = extended.bannerAccent,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
@@ -203,22 +240,108 @@ private fun ProgressHeroCard(
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(thickness = 1.dp, color = Color.White.copy(alpha = 0.14f))
+
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = formattedPeriodDuration,
+                        style = EditorialTextStyles.StatValue.copy(
+                            fontSize = 28.sp,
+                            lineHeight = 34.sp,
+                        ),
+                        color = extended.bannerAccent,
+                    )
+
+                    val avgSeconds = studyTimeSummary.averagePerDaySeconds
+                    val secondaryText = if (avgSeconds != null) {
+                        stringResource(
+                            R.string.stats_study_time_avg_per_day,
+                            StudyTimeAggregator.formatDuration(avgSeconds),
+                        )
+                    } else {
+                        stringResource(R.string.stats_study_time_today_hint)
+                    }
+
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = secondaryText,
+                            style = EditorialTextStyles.Counter,
+                            color = extended.onBanner.copy(alpha = 0.78f),
+                        )
+                        if (selectedPeriod != StudyTimePeriod.TODAY && studyTimeSummary.activeDaysCount > 0) {
+                            Text(
+                                text = stringResource(
+                                    R.string.stats_study_time_active_days,
+                                    studyTimeSummary.activeDaysCount,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = extended.onBanner.copy(alpha = 0.65f),
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    periodOptions.forEach { (period, labelRes) ->
+                        val selected = period == selectedPeriod
+                        Surface(
+                            onClick = { onSelectPeriod(period) },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(50),
+                            color = if (selected) {
+                                extended.bannerAccent.copy(alpha = 0.22f)
+                            } else {
+                                Color.White.copy(alpha = 0.08f)
+                            },
+                            contentColor = if (selected) {
+                                extended.bannerAccent
+                            } else {
+                                extended.onBanner.copy(alpha = 0.78f)
+                            },
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (selected) {
+                                    extended.bannerAccent.copy(alpha = 0.75f)
+                                } else {
+                                    Color.White.copy(alpha = 0.12f)
+                                },
+                            ),
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = stringResource(labelRes),
+                                    style = EditorialTextStyles.Badge,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(thickness = 1.dp, color = Color.White.copy(alpha = 0.14f))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 HeroMicroStat(
-                    icon = Icons.AutoMirrored.Rounded.MenuBook,
-                    iconTint = extended.lessonNode,
-                    value = wordsStarted.toString(),
-                    label = stringResource(R.string.stats_words_started_label),
-                    modifier = Modifier.weight(1f),
-                )
-                HeroMicroStat(
                     icon = Icons.Rounded.TrackChanges,
-                    iconTint = extended.success,
+                    iconTint = DarkSageSuccess,
                     value = averageAccuracyPercent?.let {
                         stringResource(R.string.summary_accuracy_value, it)
                     } ?: stringResource(R.string.stats_no_accuracy_placeholder),
@@ -227,9 +350,16 @@ private fun ProgressHeroCard(
                 )
                 HeroMicroStat(
                     icon = Icons.Rounded.EventAvailable,
-                    iconTint = extended.learning,
+                    iconTint = KyotoPersimmon,
                     value = sessionsCompleted.toString(),
                     label = stringResource(R.string.stats_sessions_label),
+                    modifier = Modifier.weight(1f),
+                )
+                HeroMicroStat(
+                    icon = Icons.Rounded.Schedule,
+                    iconTint = extended.bannerAccent,
+                    value = formattedTotalDuration,
+                    label = stringResource(R.string.stats_study_time_total_label),
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -241,14 +371,14 @@ private fun ProgressHeroCard(
 private fun SevenDayBadge(day: StudyDayStatus) {
     val extended = MandarinTheme.extendedColors
     val circleColor = if (day.isActive) {
-        extended.success
+        KyotoPersimmon
     } else {
-        MaterialTheme.colorScheme.surfaceVariant
+        Color.White.copy(alpha = 0.12f)
     }
     val todayRingModifier = if (day.isToday) {
         Modifier.border(
             width = 1.5.dp,
-            color = MaterialTheme.colorScheme.primary,
+            color = extended.bannerAccent,
             shape = CircleShape,
         )
     } else {
@@ -271,19 +401,19 @@ private fun SevenDayBadge(day: StudyDayStatus) {
                 Icon(
                     imageVector = Icons.Default.Check,
                     contentDescription = null,
-                    tint = extended.onSuccess,
+                    tint = Color.White,
                     modifier = Modifier.size(16.dp),
                 )
             }
         }
         Text(
             text = day.shortLabel,
-            style = MaterialTheme.typography.labelSmall,
+            style = EditorialTextStyles.Badge,
             fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Medium,
             color = if (day.isToday) {
-                MaterialTheme.colorScheme.primary
+                extended.bannerAccent
             } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
+                extended.onBanner.copy(alpha = 0.78f)
             },
         )
     }
@@ -292,11 +422,12 @@ private fun SevenDayBadge(day: StudyDayStatus) {
 @Composable
 private fun HeroMicroStat(
     icon: ImageVector,
-    iconTint: androidx.compose.ui.graphics.Color,
+    iconTint: Color,
     value: String,
     label: String,
     modifier: Modifier = Modifier,
 ) {
+    val extended = MandarinTheme.extendedColors
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -314,89 +445,19 @@ private fun HeroMicroStat(
             )
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = EditorialTextStyles.StatValue,
+                color = extended.onBanner,
                 maxLines = 1,
             )
         }
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = extended.onBanner.copy(alpha = 0.78f),
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-    }
-}
-
-@Composable
-private fun QuickReviewBanner(
-    dueCount: Int,
-    targetHskLevel: Int,
-    showTargetLevel: Boolean,
-    onClick: () -> Unit,
-) {
-    val extended = MandarinTheme.extendedColors
-    val dueLabel = if (dueCount == 1) {
-        stringResource(R.string.stats_quick_review_due_one)
-    } else {
-        stringResource(R.string.stats_quick_review_due_many, dueCount)
-    }
-    val actionLabel = if (showTargetLevel) {
-        stringResource(R.string.stats_quick_review_action_hsk, targetHskLevel)
-    } else {
-        stringResource(R.string.stats_quick_review_action)
-    }
-
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = extended.dueContainer,
-        contentColor = extended.onDueContainer,
-        border = BorderStroke(1.dp, extended.due.copy(alpha = 0.35f)),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Refresh,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                )
-                Text(
-                    text = dueLabel,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = actionLabel,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
     }
 }
 
@@ -424,13 +485,14 @@ private fun VocabularyOverviewCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, extended.cardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
                 text = stringResource(R.string.stats_vocab_overview_title),
@@ -460,7 +522,7 @@ private fun VocabularyOverviewCard(
 
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
                         text = stringResource(
@@ -468,87 +530,85 @@ private fun VocabularyOverviewCard(
                             focusStarted,
                             focusLevel.totalCount,
                         ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = EditorialTextStyles.Counter,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
 
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.stats_mastered_count, focusLevel.masteredCount),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = extended.success,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = stringResource(R.string.stats_learning_count, focusLevel.learningCount),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = extended.learning,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = stringResource(R.string.stats_due_count, focusLevel.dueCount),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (focusLevel.dueCount > 0) {
-                                extended.due
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = stringResource(R.string.stats_new_count, focusLevel.newCount),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    MetricPillRow(
+                        label = stringResource(R.string.stats_badge_mastered),
+                        value = focusLevel.masteredCount.toString(),
+                        valueContainerColor = extended.successContainer.copy(alpha = 0.72f),
+                        valueContentColor = extended.onSuccessContainer,
+                    )
+                    MetricPillRow(
+                        label = stringResource(R.string.stats_badge_learning),
+                        value = focusLevel.learningCount.toString(),
+                        valueContainerColor = extended.learningContainer.copy(alpha = 0.72f),
+                        valueContentColor = extended.onLearningContainer,
+                    )
+                    MetricPillRow(
+                        label = stringResource(R.string.lexicon_filter_due),
+                        value = focusLevel.dueCount.toString(),
+                        valueContainerColor = if (focusLevel.dueCount > 0) {
+                            extended.dueContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        },
+                        valueContentColor = if (focusLevel.dueCount > 0) {
+                            extended.onDueContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                    MetricPillRow(
+                        label = stringResource(R.string.stats_badge_new),
+                        value = focusLevel.newCount.toString(),
+                        valueContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        valueContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(
+                thickness = 0.75.dp,
+                color = extended.cardBorder.copy(alpha = 0.65f),
+            )
 
-            FlowRow(
+            MetricPillRow(
+                label = stringResource(R.string.stats_overview_hsk_prefix),
+                value = "${numberFormatter.format(totalStartedCount)} / ${numberFormatter.format(totalCatalogCount)}",
+                valueContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                valueContentColor = MaterialTheme.colorScheme.onSurface,
+            )
+
+            Surface(
+                onClick = { onOpenInLexicon(focusLevel.hskLevel) },
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                border = BorderStroke(1.dp, extended.cardBorder),
             ) {
-                Text(
-                    text = stringResource(
-                        R.string.stats_vocab_catalog_total,
-                        numberFormatter.format(totalStartedCount),
-                        numberFormatter.format(totalCatalogCount),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.align(Alignment.CenterVertically),
-                )
-
-                Surface(
-                    onClick = { onOpenInLexicon(focusLevel.hskLevel) },
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                    modifier = Modifier.align(Alignment.CenterVertically),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.stats_view_in_lexicon, focusLevel.hskLevel),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            maxLines = 1,
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.stats_view_in_lexicon, focusLevel.hskLevel),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        maxLines = 1,
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
         }
@@ -579,7 +639,7 @@ private fun OverviewHskLevelSelectorRow(
                 modifier = Modifier
                     .weight(1f)
                     .height(30.dp),
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(50),
                 color = if (selected) {
                     MaterialTheme.colorScheme.primaryContainer
                 } else {
@@ -595,7 +655,7 @@ private fun OverviewHskLevelSelectorRow(
                     color = if (selected) {
                         MaterialTheme.colorScheme.primary
                     } else {
-                        MaterialTheme.colorScheme.outlineVariant
+                        MandarinTheme.extendedColors.cardBorder
                     },
                 ),
             ) {
@@ -605,7 +665,7 @@ private fun OverviewHskLevelSelectorRow(
                 ) {
                     Text(
                         text = level.toString(),
-                        style = MaterialTheme.typography.labelMedium,
+                        style = EditorialTextStyles.Badge,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     )
                 }
@@ -684,8 +744,7 @@ private fun VocabProgressRing(
 
         Text(
             text = stringResource(R.string.summary_accuracy_value, centerPercent),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
+            style = EditorialTextStyles.StatValue,
             color = MaterialTheme.colorScheme.onSurface,
         )
     }

@@ -49,7 +49,9 @@ import com.chinoisfacile.mandarin.domain.lesson.Exercise
 import com.chinoisfacile.mandarin.domain.lesson.SessionPhase
 import com.chinoisfacile.mandarin.ui.components.FeedbackBanner
 import com.chinoisfacile.mandarin.ui.components.LessonProgressBar
+import com.chinoisfacile.mandarin.ui.components.PrimaryPillButton
 import com.chinoisfacile.mandarin.ui.components.TtsMissingBanner
+import com.chinoisfacile.mandarin.ui.theme.EditorialTextStyles
 import com.chinoisfacile.mandarin.ui.theme.MandarinTheme
 
 @Composable
@@ -158,12 +160,12 @@ fun LessonScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp),
+                            .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = 12.dp, bottom = 2.dp),
+                                .padding(bottom = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
@@ -182,11 +184,11 @@ fun LessonScreen(
                             ) {
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(50),
                                     color = extended.learningContainer,
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
@@ -202,7 +204,7 @@ fun LessonScreen(
                                                 uiState.mistakeReviewCurrent,
                                                 uiState.mistakeReviewTotal,
                                             ),
-                                            style = MaterialTheme.typography.labelMedium,
+                                            style = EditorialTextStyles.Badge,
                                             fontWeight = FontWeight.SemiBold,
                                             color = extended.onLearningContainer,
                                         )
@@ -224,7 +226,7 @@ fun LessonScreen(
                         TtsMissingBanner(
                             showFallbackButton = !uiState.showPinyin,
                             onShowPinyin = viewModel::onShowPinyinFallback,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
                         )
                     }
 
@@ -232,7 +234,7 @@ fun LessonScreen(
                         modifier = Modifier
                             .weight(1f)
                             .verticalScroll(scrollState)
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
                     ) {
                         val locked = uiState.feedback != null
                         when (currentExercise) {
@@ -316,24 +318,19 @@ fun LessonScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(
-                                    start = 16.dp,
-                                    end = 16.dp,
-                                    top = 8.dp,
-                                    bottom = if (currentExercise is Exercise.AudioToEnglish) 6.dp else 12.dp,
+                                    start = 20.dp,
+                                    end = 20.dp,
+                                    top = 10.dp,
+                                    bottom = if (currentExercise is Exercise.AudioToEnglish) 8.dp else 16.dp,
                                 ),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Button(
+                            PrimaryPillButton(
+                                text = stringResource(R.string.lesson_check_answer),
                                 onClick = viewModel::onCheckAnswer,
                                 enabled = uiState.canCheckAnswer,
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.lesson_check_answer),
-                                    modifier = Modifier.padding(vertical = 4.dp),
-                                )
-                            }
+                            )
 
                             if (currentExercise is Exercise.AudioToEnglish) {
                                 Spacer(modifier = Modifier.height(2.dp))

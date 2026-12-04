@@ -59,6 +59,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.chinoisfacile.mandarin.R
+import com.chinoisfacile.mandarin.ui.components.PrimaryPillButton
+import com.chinoisfacile.mandarin.ui.components.SecondaryPillButton
+import com.chinoisfacile.mandarin.ui.theme.MandarinTheme
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -78,11 +81,12 @@ fun CloudBackupCard(
     val anyBusy = cloud.isSyncing || cloud.isRestoring || cloud.isDeletingCloud
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, MandarinTheme.extendedColors.cardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(20.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -132,14 +136,12 @@ fun CloudBackupCard(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Button(
+                    Spacer(modifier = Modifier.height(14.dp))
+                    PrimaryPillButton(
+                        text = stringResource(R.string.settings_cloud_sign_in_cta),
                         onClick = onOpenAuthDialog,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Text(text = stringResource(R.string.settings_cloud_sign_in_cta))
-                    }
+                    )
                 }
 
                 else -> {
@@ -165,60 +167,34 @@ fun CloudBackupCard(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    Button(
-                        onClick = onSyncNow,
+                    PrimaryPillButton(
+                        text = stringResource(
+                            if (cloud.isSyncing) R.string.settings_cloud_syncing else R.string.settings_cloud_sync_now,
+                        ),
+                        icon = Icons.Default.CloudUpload,
+                        isLoading = cloud.isSyncing,
                         enabled = !anyBusy,
+                        onClick = onSyncNow,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        if (cloud.isSyncing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = stringResource(R.string.settings_cloud_syncing))
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.CloudUpload,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = stringResource(R.string.settings_cloud_sync_now))
-                        }
-                    }
+                    )
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    OutlinedButton(
-                        onClick = onRestoreFromCloud,
+                    SecondaryPillButton(
+                        text = stringResource(
+                            if (cloud.isRestoring) R.string.settings_cloud_restoring else R.string.settings_cloud_restore,
+                        ),
+                        icon = Icons.Default.CloudDownload,
+                        isLoading = cloud.isRestoring,
                         enabled = !anyBusy,
+                        onClick = onRestoreFromCloud,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        if (cloud.isRestoring) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = stringResource(R.string.settings_cloud_restoring))
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.CloudDownload,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = stringResource(R.string.settings_cloud_restore))
-                        }
-                    }
+                    )
 
                     HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 10.dp),
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        thickness = 0.75.dp,
+                        color = MandarinTheme.extendedColors.cardBorder.copy(alpha = 0.65f),
                     )
 
                     FlowRow(

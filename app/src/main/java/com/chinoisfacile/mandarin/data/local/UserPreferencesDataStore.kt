@@ -60,6 +60,10 @@ class UserPreferencesDataStore(context: Context) {
         .map { prefs -> prefs[KEY_COMPLETED_STEP_LESSONS] ?: emptySet() }
         .distinctUntilChanged()
 
+    val collapsedUnitIds: Flow<Set<String>> = dataStore.data
+        .map { prefs -> prefs[KEY_COLLAPSED_UNIT_IDS] ?: emptySet() }
+        .distinctUntilChanged()
+
     val studyEpochDays: Flow<Set<Long>> = dataStore.data
         .map { prefs ->
             (prefs[KEY_STUDY_EPOCH_DAYS] ?: emptySet())
@@ -137,6 +141,17 @@ class UserPreferencesDataStore(context: Context) {
         }
     }
 
+    suspend fun toggleUnitCollapsed(unitId: String) {
+        dataStore.edit { prefs ->
+            val current = prefs[KEY_COLLAPSED_UNIT_IDS] ?: emptySet()
+            prefs[KEY_COLLAPSED_UNIT_IDS] = if (unitId in current) {
+                current - unitId
+            } else {
+                current + unitId
+            }
+        }
+    }
+
     suspend fun clearCompletedStepLessons() {
         dataStore.edit { prefs ->
             prefs.remove(KEY_COMPLETED_STEP_LESSONS)
@@ -195,6 +210,11 @@ class UserPreferencesDataStore(context: Context) {
                 .filterTo(HashSet()) { it.toLongOrNull() != null },
             sessionAccuracySum = (prefs[KEY_SESSION_ACCURACY_SUM] ?: 0).coerceAtLeast(0),
             sessionAccuracyCount = (prefs[KEY_SESSION_ACCURACY_COUNT] ?: 0).coerceAtLeast(0),
+            showPinyinByDefault = prefs[KEY_SHOW_PINYIN_BY_DEFAULT] ?: true,
+            toneColorsEnabled = prefs[KEY_TONE_COLORS_ENABLED] ?: true,
+            soundEffectsEnabled = prefs[KEY_SOUND_EFFECTS_ENABLED] ?: true,
+            selectedHskLevel = (prefs[KEY_SELECTED_HSK_LEVEL] ?: DEFAULT_HSK_LEVEL)
+                .coerceIn(MIN_HSK_LEVEL, MAX_HSK_LEVEL),
         )
     }
 
@@ -217,6 +237,13 @@ class UserPreferencesDataStore(context: Context) {
 
             prefs[KEY_SESSION_ACCURACY_SUM] = backupPrefs.sessionAccuracySum.coerceAtLeast(0)
             prefs[KEY_SESSION_ACCURACY_COUNT] = backupPrefs.sessionAccuracyCount.coerceAtLeast(0)
+
+            backupPrefs.showPinyinByDefault?.let { prefs[KEY_SHOW_PINYIN_BY_DEFAULT] = it }
+            backupPrefs.toneColorsEnabled?.let { prefs[KEY_TONE_COLORS_ENABLED] = it }
+            backupPrefs.soundEffectsEnabled?.let { prefs[KEY_SOUND_EFFECTS_ENABLED] = it }
+            backupPrefs.selectedHskLevel?.let {
+                prefs[KEY_SELECTED_HSK_LEVEL] = it.coerceIn(MIN_HSK_LEVEL, MAX_HSK_LEVEL)
+            }
         }
     }
 
@@ -233,6 +260,7 @@ class UserPreferencesDataStore(context: Context) {
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_LEXICON_VIEW_MODE = stringPreferencesKey("lexicon_view_mode")
         val KEY_COMPLETED_STEP_LESSONS = stringSetPreferencesKey("completed_step_lessons")
+        val KEY_COLLAPSED_UNIT_IDS = stringSetPreferencesKey("collapsed_unit_ids")
         val KEY_LEGACY_COMPLETED_UNIT_LESSONS = stringSetPreferencesKey("completed_unit_lessons")
         val KEY_LEGACY_SEEDED_CATALOG_VERSION = intPreferencesKey("seeded_catalog_version")
         val KEY_STUDY_EPOCH_DAYS = stringSetPreferencesKey("study_epoch_days")

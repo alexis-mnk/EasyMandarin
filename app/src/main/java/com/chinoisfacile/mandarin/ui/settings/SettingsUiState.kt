@@ -65,6 +65,9 @@ data class SettingsUiState(
     val toneColorsEnabled: Boolean = true,
     val soundEffectsEnabled: Boolean = true,
     val showResetDialog: Boolean = false,
+    val isExportingLocal: Boolean = false,
+    val isImportingLocal: Boolean = false,
+    val localImportPrompt: BackupSnapshot? = null,
     val cloud: CloudBackupUiState = CloudBackupUiState(),
     val snackbarMessage: SettingsSnackbarMessage? = null,
 )

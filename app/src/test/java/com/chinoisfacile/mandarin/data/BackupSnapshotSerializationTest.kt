@@ -1,13 +1,18 @@
 package com.chinoisfacile.mandarin.data
 
+import com.chinoisfacile.mandarin.data.cloud.UnsupportedBackupSchemaException
 import com.chinoisfacile.mandarin.data.cloud.UserBackupRow
 import com.chinoisfacile.mandarin.data.model.BackupJson
 import com.chinoisfacile.mandarin.data.model.BackupPreferences
 import com.chinoisfacile.mandarin.data.model.BackupSnapshot
+import com.chinoisfacile.mandarin.data.model.BackupSnapshotParser
+import com.chinoisfacile.mandarin.data.model.DailyStudyTimeBackup
+import com.chinoisfacile.mandarin.data.model.InvalidBackupFormatException
 import com.chinoisfacile.mandarin.data.model.LessonProgressBackup
 import com.chinoisfacile.mandarin.data.model.UserStatsBackup
 import com.chinoisfacile.mandarin.data.model.WordProgressBackup
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -51,6 +56,10 @@ class BackupSnapshotSerializationTest {
                 studyEpochDays = setOf("20411", "20412", "20413", "20414"),
                 sessionAccuracySum = 1240,
                 sessionAccuracyCount = 14,
+                showPinyinByDefault = false,
+                toneColorsEnabled = true,
+                soundEffectsEnabled = false,
+                selectedHskLevel = 3,
             ),
             lessonProgress = listOf(
                 LessonProgressBackup(
@@ -68,6 +77,10 @@ class BackupSnapshotSerializationTest {
                     completedCount = 0,
                 ),
             ),
+            dailyStudyTime = listOf(
+                DailyStudyTimeBackup(date = "2026-12-03", durationSeconds = 420L),
+                DailyStudyTimeBackup(date = "2026-12-04", durationSeconds = 1_530L),
+            ),
         )
 
         val encoded = BackupJson.encodeToString(BackupSnapshot.serializer(), original)
@@ -75,6 +88,73 @@ class BackupSnapshotSerializationTest {
 
         assertTrue(encoded.contains("\"schemaVersion\":1"))
         assertEquals(original, decoded)
+
+        val pretty = BackupSnapshotParser.encodePretty(original)
+        val reparsed = BackupSnapshotParser.parseAndValidate(pretty).getOrThrow()
+        assertEquals(original, reparsed)
+    }
+
+    @Test
+    fun parseAndValidate_legacyBackupWithoutStudyTimeOrNewPreferences_succeedsWithDefaults() {
+        val legacyJson = """
+            {
+              "schemaVersion": 1,
+              "updatedAtEpochMillis": 1700000000000,
+              "wordProgress": [
+                { "wordId": "hsk1_w001", "correctCount": 3 }
+              ],
+              "userStats": {
+                "currentStreak": 2,
+                "bestStreak": 5,
+                "sessionsCompleted": 4
+              },
+              "preferences": {
+                "completedStepLessons": ["hsk1_l1"]
+              }
+            }
+        """.trimIndent()
+
+        val parsed = BackupSnapshotParser.parseAndValidate(legacyJson).getOrThrow()
+
+        assertEquals(emptyList<DailyStudyTimeBackup>(), parsed.dailyStudyTime)
+        assertNull(parsed.preferences.showPinyinByDefault)
+        assertNull(parsed.preferences.toneColorsEnabled)
+        assertNull(parsed.preferences.soundEffectsEnabled)
+        assertNull(parsed.preferences.selectedHskLevel)
+        assertEquals(2, parsed.userStats.currentStreak)
+    }
+
+    @Test
+    fun parseAndValidate_rejectsMalformedUnrelatedAndUnsupportedJson() {
+        assertTrue(BackupSnapshotParser.parseAndValidate("").exceptionOrNull() is InvalidBackupFormatException)
+        assertTrue(BackupSnapshotParser.parseAndValidate("{not valid json").exceptionOrNull() is InvalidBackupFormatException)
+        assertTrue(BackupSnapshotParser.parseAndValidate("[]").exceptionOrNull() is InvalidBackupFormatException)
+        assertTrue(BackupSnapshotParser.parseAndValidate("""{"foo":"bar"}""").exceptionOrNull() is InvalidBackupFormatException)
+
+        val futureSchemaJson = """{"schemaVersion": 99}"""
+        assertTrue(
+            BackupSnapshotParser.parseAndValidate(futureSchemaJson).exceptionOrNull() is UnsupportedBackupSchemaException,
+        )
+
+        val negativeStudyJson = """
+            {
+              "schemaVersion": 1,
+              "dailyStudyTime": [{"date": "2026-12-04", "durationSeconds": -10}]
+            }
+        """.trimIndent()
+        assertTrue(
+            BackupSnapshotParser.parseAndValidate(negativeStudyJson).exceptionOrNull() is InvalidBackupFormatException,
+        )
+
+        val invalidDateJson = """
+            {
+              "schemaVersion": 1,
+              "dailyStudyTime": [{"date": "04-12-2026", "durationSeconds": 60}]
+            }
+        """.trimIndent()
+        assertTrue(
+            BackupSnapshotParser.parseAndValidate(invalidDateJson).exceptionOrNull() is InvalidBackupFormatException,
+        )
     }
 
     @Test

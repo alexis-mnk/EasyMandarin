@@ -5,6 +5,7 @@ import com.chinoisfacile.mandarin.data.local.AppDatabase
 import com.chinoisfacile.mandarin.data.local.CatalogSeeder
 import com.chinoisfacile.mandarin.data.local.GrammarNotesLoader
 import com.chinoisfacile.mandarin.data.local.UserPreferencesDataStore
+import com.chinoisfacile.mandarin.data.local.entity.DailyStudyTimeEntity
 import com.chinoisfacile.mandarin.data.local.entity.UserStatsEntity
 import com.chinoisfacile.mandarin.data.local.entity.WordProgressEntity
 import com.chinoisfacile.mandarin.data.model.BackupSnapshot
@@ -17,7 +18,6 @@ import com.chinoisfacile.mandarin.data.model.MasteryLevel
 import com.chinoisfacile.mandarin.data.model.SessionCompletionSummary
 import com.chinoisfacile.mandarin.data.model.ThemeMode
 import com.chinoisfacile.mandarin.data.model.UserStats
-import com.chinoisfacile.mandarin.data.model.UserStatsBackup
 import com.chinoisfacile.mandarin.data.model.VocabWord
 import com.chinoisfacile.mandarin.data.model.WordReviewSummary
 import com.chinoisfacile.mandarin.data.model.WordWithProgress
@@ -26,6 +26,7 @@ import com.chinoisfacile.mandarin.data.model.toBackup
 import com.chinoisfacile.mandarin.data.model.toBackupOrNull
 import com.chinoisfacile.mandarin.data.model.toDomain
 import com.chinoisfacile.mandarin.data.model.toEntity
+import com.chinoisfacile.mandarin.data.model.toEntityOrNull
 import com.chinoisfacile.mandarin.data.model.toSummary
 import com.chinoisfacile.mandarin.domain.lesson.WordSessionOutcome
 import com.chinoisfacile.mandarin.domain.progression.QuickReviewEligibility
@@ -95,9 +96,15 @@ class MandarinRepository(
     private val wordDao = database.wordDao()
     private val progressDao = database.progressDao()
     private val statsDao = database.userStatsDao()
+    private val studyTimeDao = database.studyTimeDao()
 
     suspend fun ensureSeeded() {
         seeder.seedIfNeeded()
+    }
+
+    suspend fun recordStudyTime(dateIso: String, deltaSeconds: Long) {
+        if (deltaSeconds <= 0L) return
+        studyTimeDao.recordDuration(date = dateIso, deltaSeconds = deltaSeconds)
     }
 
     fun observeIsSeeding(): Flow<Boolean> = seeder.isSeeding
@@ -136,6 +143,12 @@ class MandarinRepository(
 
     suspend fun setLexiconViewMode(mode: LexiconViewMode) {
         preferences.setLexiconViewMode(mode)
+    }
+
+    fun observeCollapsedUnitIds(): Flow<Set<String>> = preferences.collapsedUnitIds
+
+    suspend fun toggleUnitCollapsed(unitId: String) {
+        preferences.toggleUnitCollapsed(unitId)
     }
 
     fun observeHomeData(
@@ -257,7 +270,11 @@ class MandarinRepository(
             Triple(selectedHskLevel, recordedStudyDays, accuracyTotals)
         }
 
-        return combine(roomSnapshotFlow, prefsFlow) { (wordRefs, progressList, statsEntity), (selectedHskLevel, recordedStudyDays, accuracyTotals) ->
+        return combine(
+            roomSnapshotFlow,
+            prefsFlow,
+            studyTimeDao.observeAll(),
+        ) { (wordRefs, progressList, statsEntity), (selectedHskLevel, recordedStudyDays, accuracyTotals), studyTimeEntities ->
             val progressById = progressList.associateBy { it.wordId }
             val refsByLevel = wordRefs.groupBy { it.hskLevel }
 
@@ -337,6 +354,7 @@ class MandarinRepository(
                 focusLevel = focusLevel,
                 quickReviewTargetLevel = quickReviewTargetLevel,
                 levelsWithDueCount = levelSummaries.count { it.dueCount > 0 },
+                dailyStudyTime = studyTimeEntities.map { it.toDomain() },
             )
         }
             .distinctUntilChanged()
@@ -599,6 +617,9 @@ class MandarinRepository(
         val stats = (statsDao.getStatsOnce() ?: UserStatsEntity()).toBackup()
         val lessonProgress = lessonDao.getProgressedLessons().mapNotNull { it.toBackupOrNull() }
         val backupPrefs = preferences.getBackupPreferences()
+        val studyTime = studyTimeDao.getAllOnce()
+            .filter { it.durationSeconds > 0L }
+            .map { it.toBackup() }
         return BackupSnapshot(
             schemaVersion = BackupSnapshot.CURRENT_SCHEMA_VERSION,
             updatedAtEpochMillis = nowEpochMillis,
@@ -606,12 +627,23 @@ class MandarinRepository(
             userStats = stats,
             preferences = backupPrefs,
             lessonProgress = lessonProgress,
+            dailyStudyTime = studyTime,
         )
     }
 
     suspend fun restoreBackupSnapshot(snapshot: BackupSnapshot) {
         seeder.invalidateVerification()
         ensureSeeded()
+        val mergedStudyTime = snapshot.dailyStudyTime
+            .mapNotNull { it.toEntityOrNull() }
+            .groupBy { it.date }
+            .map { (date, entries) ->
+                DailyStudyTimeEntity(
+                    date = date,
+                    durationSeconds = entries.sumOf { it.durationSeconds },
+                )
+            }
+
         database.withTransaction {
             progressDao.clearAllProgress()
             if (snapshot.wordProgress.isNotEmpty()) {
@@ -634,6 +666,11 @@ class MandarinRepository(
             for (stepLessonId in snapshot.preferences.completedStepLessons) {
                 lessonDao.unlockLesson(stepLessonId)
             }
+
+            studyTimeDao.clearAll()
+            if (mergedStudyTime.isNotEmpty()) {
+                studyTimeDao.upsertAll(mergedStudyTime)
+            }
         }
         preferences.restoreBackupPreferences(snapshot.preferences)
     }
@@ -646,6 +683,7 @@ class MandarinRepository(
             return true
         }
         if (preferences.getCompletedStepLessons().isNotEmpty()) return true
+        if (studyTimeDao.getAllOnce().any { it.durationSeconds > 0L }) return true
         return lessonDao.getProgressedLessons().isNotEmpty()
     }
 
@@ -656,6 +694,7 @@ class MandarinRepository(
             progressDao.clearAllProgress()
             statsDao.upsertStats(UserStatsEntity())
             lessonDao.resetAllLessonsProgress()
+            studyTimeDao.clearAll()
         }
         preferences.clearCompletedStepLessons()
         preferences.clearSessionMetrics()

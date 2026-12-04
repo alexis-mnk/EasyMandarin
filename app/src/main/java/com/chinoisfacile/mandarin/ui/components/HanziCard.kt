@@ -1,6 +1,7 @@
 package com.chinoisfacile.mandarin.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.chinoisfacile.mandarin.R
 import com.chinoisfacile.mandarin.ui.theme.CjkTextStyles
+import com.chinoisfacile.mandarin.ui.theme.MandarinTheme
 
 @Composable
 fun HanziCard(
@@ -43,16 +45,17 @@ fun HanziCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface,
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(1.dp, MandarinTheme.extendedColors.cardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 24.dp),
+                .padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
@@ -75,14 +78,18 @@ fun HanziCard(
             Spacer(modifier = Modifier.height(14.dp))
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = onTogglePinyin) {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onTogglePinyin,
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, MandarinTheme.extendedColors.cardBorder),
+                ) {
                     Icon(
                         imageVector = if (showPinyin) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
@@ -93,14 +100,15 @@ fun HanziCard(
                 }
 
                 if (onPlayAudio != null) {
-                    TextButton(
+                    androidx.compose.material3.FilledTonalButton(
                         onClick = onPlayAudio,
                         enabled = audioEnabled,
+                        shape = RoundedCornerShape(50),
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.VolumeUp,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(text = stringResource(R.string.audio_listen_word))

@@ -1,5 +1,6 @@
 package com.chinoisfacile.mandarin.ui.settings
 
+import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,6 +10,10 @@ import com.chinoisfacile.mandarin.data.cloud.CloudAuthState
 import com.chinoisfacile.mandarin.data.cloud.CloudBackupRepository
 import com.chinoisfacile.mandarin.data.cloud.CloudErrorMapper
 import com.chinoisfacile.mandarin.data.cloud.NoOpCloudBackupRepository
+import com.chinoisfacile.mandarin.data.cloud.UnsupportedBackupSchemaException
+import com.chinoisfacile.mandarin.data.local.LocalBackupStorage
+import com.chinoisfacile.mandarin.data.model.BackupSnapshot
+import com.chinoisfacile.mandarin.data.model.BackupSnapshotParser
 import com.chinoisfacile.mandarin.data.model.ThemeMode
 import com.chinoisfacile.mandarin.data.repository.MandarinRepository
 import com.chinoisfacile.mandarin.domain.audio.SoundEffects
@@ -25,9 +30,13 @@ class SettingsViewModel(
     private val repository: MandarinRepository,
     private val soundEffects: SoundEffects,
     private val cloudBackupRepository: CloudBackupRepository = NoOpCloudBackupRepository(),
+    private val localBackupStorage: LocalBackupStorage? = null,
+    private val onFlushStudyTime: suspend () -> Unit = {},
+    private val onResetStudyTimeBuffer: () -> Unit = {},
 ) : ViewModel() {
 
     private val showResetDialog = MutableStateFlow(false)
+    private val localBackupInteraction = MutableStateFlow(LocalBackupInteractionState())
     private val cloudInteraction = MutableStateFlow(CloudInteractionState())
     private val snackbarMessage = MutableStateFlow<SettingsSnackbarMessage?>(null)
     private val snackbarIdGenerator = AtomicLong(0L)
@@ -46,13 +55,20 @@ class SettingsViewModel(
         )
     }
 
-    val uiState: StateFlow<SettingsUiState> = combine(
+    private val mainUiFlow = combine(
         preferencesFlow,
         showResetDialog,
+        localBackupInteraction,
+    ) { prefs, resetDialogVisible, localBackup ->
+        Triple(prefs, resetDialogVisible, localBackup)
+    }
+
+    val uiState: StateFlow<SettingsUiState> = combine(
+        mainUiFlow,
         cloudBackupRepository.state,
         cloudInteraction,
         snackbarMessage,
-    ) { prefs, resetDialogVisible, cloudState, interaction, currentSnackbar ->
+    ) { (prefs, resetDialogVisible, localBackup), cloudState, interaction, currentSnackbar ->
         val signedInEmail = (cloudState.authState as? CloudAuthState.SignedIn)?.email
         SettingsUiState(
             themeMode = prefs.themeMode,
@@ -60,6 +76,9 @@ class SettingsViewModel(
             toneColorsEnabled = prefs.toneColorsEnabled,
             soundEffectsEnabled = prefs.soundEffectsEnabled,
             showResetDialog = resetDialogVisible,
+            isExportingLocal = localBackup.isExporting,
+            isImportingLocal = localBackup.isImporting,
+            localImportPrompt = localBackup.importPrompt,
             cloud = CloudBackupUiState(
                 isConfigured = cloudState.isConfigured,
                 isInitializing = cloudState.authState is CloudAuthState.Initializing,
@@ -118,8 +137,82 @@ class SettingsViewModel(
     fun onConfirmResetProgress() {
         showResetDialog.value = false
         viewModelScope.launch {
+            onResetStudyTimeBuffer()
             repository.resetAllProgress()
             emitSnackbar(R.string.settings_reset_done)
+        }
+    }
+
+    fun onExportLocalBackup(uri: Uri) {
+        val storage = localBackupStorage ?: return
+        if (localBackupInteraction.value.isExporting || localBackupInteraction.value.isImporting) return
+        localBackupInteraction.update { it.copy(isExporting = true) }
+        viewModelScope.launch {
+            runCatching {
+                onFlushStudyTime()
+                val snapshot = repository.exportBackupSnapshot()
+                val json = BackupSnapshotParser.encodePretty(snapshot)
+                storage.writeJson(uri, json).getOrThrow()
+            }.onSuccess {
+                emitSnackbar(R.string.settings_export_success)
+            }.onFailure {
+                emitSnackbar(R.string.settings_export_error)
+            }
+            localBackupInteraction.update { it.copy(isExporting = false) }
+        }
+    }
+
+    fun onSelectLocalImportFile(uri: Uri) {
+        val storage = localBackupStorage ?: return
+        if (localBackupInteraction.value.isExporting || localBackupInteraction.value.isImporting) return
+        localBackupInteraction.update { it.copy(isImporting = true) }
+        viewModelScope.launch {
+            val readResult = storage.readJson(uri)
+            readResult.fold(
+                onSuccess = { rawJson ->
+                    BackupSnapshotParser.parseAndValidate(rawJson).fold(
+                        onSuccess = { snapshot ->
+                            localBackupInteraction.update {
+                                it.copy(isImporting = false, importPrompt = snapshot)
+                            }
+                        },
+                        onFailure = { error ->
+                            localBackupInteraction.update { it.copy(isImporting = false) }
+                            val resId = if (error is UnsupportedBackupSchemaException) {
+                                R.string.settings_import_error_unsupported
+                            } else {
+                                R.string.settings_import_error_invalid
+                            }
+                            emitSnackbar(resId)
+                        },
+                    )
+                },
+                onFailure = {
+                    localBackupInteraction.update { it.copy(isImporting = false) }
+                    emitSnackbar(R.string.settings_import_error_read)
+                },
+            )
+        }
+    }
+
+    fun onDismissLocalImportPrompt() {
+        if (localBackupInteraction.value.isImporting) return
+        localBackupInteraction.update { it.copy(importPrompt = null) }
+    }
+
+    fun onConfirmLocalImport() {
+        val snapshot = localBackupInteraction.value.importPrompt ?: return
+        localBackupInteraction.update { it.copy(importPrompt = null, isImporting = true) }
+        viewModelScope.launch {
+            runCatching {
+                onResetStudyTimeBuffer()
+                repository.restoreBackupSnapshot(snapshot)
+            }.onSuccess {
+                emitSnackbar(R.string.settings_import_success)
+            }.onFailure {
+                emitSnackbar(R.string.settings_import_error_invalid)
+            }
+            localBackupInteraction.update { it.copy(isImporting = false) }
         }
     }
 
@@ -311,6 +404,7 @@ class SettingsViewModel(
                     } else {
                         cloudBackupRepository.restoreBackup(snapshot)
                             .onSuccess {
+                                onResetStudyTimeBuffer()
                                 emitSnackbar(R.string.settings_cloud_snackbar_restored)
                             }
                             .onFailure { error ->
@@ -334,6 +428,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             cloudBackupRepository.restoreBackup(prompt.snapshot)
                 .onSuccess {
+                    onResetStudyTimeBuffer()
                     emitSnackbar(R.string.settings_cloud_snackbar_restored)
                 }
                 .onFailure { error ->
@@ -431,6 +526,12 @@ class SettingsViewModel(
         val authDialog: CloudAuthDialogState = CloudAuthDialogState(),
         val restorePrompt: CloudBackupPrompt? = null,
         val showDeleteCloudDialog: Boolean = false,
+    )
+
+    private data class LocalBackupInteractionState(
+        val isExporting: Boolean = false,
+        val isImporting: Boolean = false,
+        val importPrompt: BackupSnapshot? = null,
     )
 
     private companion object {

@@ -1,5 +1,6 @@
 package com.chinoisfacile.mandarin.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,13 +50,14 @@ fun FeedbackBanner(
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = containerColor,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        tonalElevation = 4.dp,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f)),
+        tonalElevation = 0.dp,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 20.dp, vertical = 20.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -126,16 +128,18 @@ fun FeedbackBanner(
 
             Button(
                 onClick = onContinue,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = accentColor,
                     contentColor = buttonContentColor,
                 ),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(50),
             ) {
                 Text(
                     text = stringResource(R.string.lesson_continue),
-                    modifier = Modifier.padding(vertical = 4.dp),
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
         }

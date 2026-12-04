@@ -16,6 +16,7 @@ data class HomeUiState(
     val totalWordsCount: Int = 0,
     val dueWordsCount: Int = 0,
     val seenWordsCount: Int = 0,
+    val collapsedUnitIds: Set<String> = emptySet(),
 ) {
     val isQuickReviewAvailable: Boolean
         get() = QuickReviewEligibility.isAvailable(seenWordsCount)

@@ -1,29 +1,24 @@
 package com.chinoisfacile.mandarin.ui.home
 
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
@@ -32,70 +27,124 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.chinoisfacile.mandarin.R
 import com.chinoisfacile.mandarin.data.model.LearningUnit
 import com.chinoisfacile.mandarin.data.model.LessonSummary
 import com.chinoisfacile.mandarin.domain.progression.ActivePathTarget
 import com.chinoisfacile.mandarin.domain.progression.HomePathItem
+import com.chinoisfacile.mandarin.ui.components.CircularStatusRing
+import com.chinoisfacile.mandarin.ui.theme.EditorialTextStyles
 import com.chinoisfacile.mandarin.ui.theme.MandarinTheme
-import kotlin.math.min
-import kotlin.math.roundToInt
-
-private val STEP_ROW_HEIGHT = 204.dp
-private val HEADER_OFFSET_FROM_ROW_TOP = 26.dp
-private val NODE_CENTER_OFFSET_BELOW_HEADER = 64.dp
-private val OUTGOING_ANCHOR_Y = 164.dp
-private val NODE_DIAMETER = 70.dp
-private val SHADOW_DEPTH = 5.dp
-private val HALO_DIAMETER = 84.dp
-private val NODE_COLUMN_WIDTH = 148.dp
-private val PATH_DASH_EFFECT = PathEffect.dashPathEffect(floatArrayOf(18f, 14f), 0f)
+import java.util.Locale
 
 @Composable
 fun UnitBanner(
     unit: LearningUnit,
+    isCollapsed: Boolean,
+    onToggleCollapse: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    val extended = MandarinTheme.extendedColors
+    val completedCount = unit.lessons.count { it.isCompleted }
+    val totalCount = unit.lessons.size
+    val allCompleted = totalCount > 0 && completedCount == totalCount
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (isCollapsed) -90f else 0f,
+        label = "unit_chevron_rotation",
+    )
+
+    Column(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.primaryContainer,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
-            Text(
-                text = unit.title,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-            Spacer(modifier = Modifier.height(4.dp))
+        Surface(
+            onClick = onToggleCollapse,
+            shape = RoundedCornerShape(50),
+            color = if (extended.isDark) {
+                MaterialTheme.colorScheme.surface
+            } else {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+            },
+            border = BorderStroke(1.dp, extended.cardBorder),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = unit.title.uppercase(Locale.getDefault()),
+                    style = EditorialTextStyles.SectionPill,
+                    color = if (extended.isDark) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    if (allCompleted) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            tint = extended.success,
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
+                    Text(
+                        text = "$completedCount/$totalCount",
+                        style = EditorialTextStyles.Badge,
+                        color = if (allCompleted) {
+                            extended.success
+                        } else if (extended.isDark) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                        },
+                    )
+                }
+
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = if (extended.isDark) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    },
+                    modifier = Modifier
+                        .size(16.dp)
+                        .rotate(chevronRotation),
+                )
+            }
+        }
+
+        AnimatedVisibility(visible = !isCollapsed && unit.description.isNotBlank()) {
             Text(
                 text = unit.description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.88f),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StepPathRow(
     item: HomePathItem.StepRow,
@@ -106,383 +155,222 @@ fun StepPathRow(
 ) {
     val step = item.step
     val extended = MandarinTheme.extendedColors
-    val density = LocalDensity.current
 
-    BoxWithConstraints(
+    val isStepActive = activeTarget?.lessonId == step.id
+    val isLocked = !step.isStepLessonUnlocked && !step.isStepLessonCompleted && !step.isUnlocked && !step.isCompleted
+    val isPartiallyDone = step.isStepLessonCompleted && !step.isCompleted
+
+    val badgeContainer = when {
+        step.isCompleted -> extended.successContainer
+        step.isStepLessonUnlocked || step.isUnlocked -> MaterialTheme.colorScheme.primaryContainer
+        else -> MaterialTheme.colorScheme.surfaceVariant
+    }
+    val badgeContent = when {
+        step.isCompleted -> extended.onSuccessContainer
+        step.isStepLessonUnlocked || step.isUnlocked -> MaterialTheme.colorScheme.onPrimaryContainer
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    val cardBorder = if (isStepActive) {
+        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
+    } else {
+        BorderStroke(1.dp, extended.cardBorder)
+    }
+
+    val titleText = step.stepTheme.ifBlank {
+        stringResource(R.string.home_step_lesson_label, step.orderIndex)
+    }
+
+    val cardClick: () -> Unit = {
+        when {
+            !step.isStepLessonCompleted && (step.isStepLessonUnlocked || !step.isUnlocked) ->
+                onStepLessonClick(step)
+            else -> onQuizClick(step)
+        }
+    }
+
+    Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(STEP_ROW_HEIGHT),
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = cardClick),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = cardBorder,
+        shadowElevation = 0.dp,
     ) {
-        val widthPx = with(density) { maxWidth.toPx() }
-        val rowHeightPx = with(density) { STEP_ROW_HEIGHT.toPx() }
-        val headerOffsetPx = with(density) { HEADER_OFFSET_FROM_ROW_TOP.toPx() }
-        val pairHalfOffsetPx = min(with(density) { 80.dp.toPx() }, widthPx * 0.25f)
-        val centerXPx = widthPx / 2f
-        val leftXPx = centerXPx - pairHalfOffsetPx
-        val rightXPx = centerXPx + pairHalfOffsetPx
-        val cy = with(density) { (HEADER_OFFSET_FROM_ROW_TOP + NODE_CENTER_OFFSET_BELOW_HEADER).toPx() }
-        val outgoingStartY = with(density) { OUTGOING_ANCHOR_Y.toPx() }
-        val outgoingSpan = (rowHeightPx - outgoingStartY).coerceAtLeast(1f)
-        val incomingCtrlOffsetPx = with(density) { 36.dp.toPx() }
-        val nodeColumnWidthPx = with(density) { NODE_COLUMN_WIDTH.toPx() }
-
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val activeStrokePx = 6.dp.toPx()
-            val lockedStrokePx = 5.dp.toPx()
-
-            // Incoming top half of cubic Bézier from previous step's Quiz N-1 to this Lesson N (C1-continuous at row boundary)
-            if (item.hasIncomingFromPreviousStep) {
-                val incomingPath = Path().apply {
-                    moveTo(centerXPx, 0f)
-                    cubicTo(
-                        (leftXPx + centerXPx) / 2f,
-                        outgoingSpan * 0.35f,
-                        leftXPx,
-                        (cy - incomingCtrlOffsetPx).coerceAtLeast(outgoingSpan * 0.4f),
-                        leftXPx,
-                        cy,
-                    )
-                }
-                if (item.isIncomingTransitionUnlocked) {
-                    drawPath(
-                        path = incomingPath,
-                        color = extended.success,
-                        style = Stroke(width = activeStrokePx, cap = StrokeCap.Round),
-                    )
-                } else {
-                    drawPath(
-                        path = incomingPath,
-                        color = extended.pathLocked,
-                        style = Stroke(
-                            width = lockedStrokePx,
-                            cap = StrokeCap.Round,
-                            pathEffect = PATH_DASH_EFFECT,
-                        ),
-                    )
-                }
-            }
-
-            // Outgoing bottom half of cubic Bézier anchored strictly below Quiz N's badge and label
-            if (item.hasOutgoingToNextStep) {
-                val outgoingPath = Path().apply {
-                    moveTo(rightXPx, outgoingStartY)
-                    cubicTo(
-                        rightXPx,
-                        outgoingStartY + outgoingSpan * 0.52f,
-                        (rightXPx + centerXPx) / 2f,
-                        rowHeightPx - outgoingSpan * 0.35f,
-                        centerXPx,
-                        rowHeightPx,
-                    )
-                }
-                if (item.isOutgoingTransitionUnlocked) {
-                    drawPath(
-                        path = outgoingPath,
-                        color = extended.success,
-                        style = Stroke(width = activeStrokePx, cap = StrokeCap.Round),
-                    )
-                } else {
-                    drawPath(
-                        path = outgoingPath,
-                        color = extended.pathLocked,
-                        style = Stroke(
-                            width = lockedStrokePx,
-                            cap = StrokeCap.Round,
-                            pathEffect = PATH_DASH_EFFECT,
-                        ),
-                    )
-                }
-            }
-
-            // Horizontal connector Lesson N -> Quiz N
-            val stepReady = step.isStepLessonCompleted && step.isUnlocked
-            if (stepReady) {
-                drawLine(
-                    color = extended.lessonNode,
-                    start = Offset(leftXPx, cy),
-                    end = Offset(rightXPx, cy),
-                    strokeWidth = activeStrokePx,
-                    cap = StrokeCap.Round,
-                )
-            } else {
-                drawLine(
-                    color = extended.pathLocked,
-                    start = Offset(leftXPx, cy),
-                    end = Offset(rightXPx, cy),
-                    strokeWidth = lockedStrokePx,
-                    cap = StrokeCap.Round,
-                    pathEffect = PATH_DASH_EFFECT,
-                )
-            }
-        }
-
-        val headerText = if (step.stepTheme.isNotBlank()) {
-            stringResource(R.string.home_step_header, step.stepTheme, step.wordCount)
-        } else {
-            stringResource(R.string.home_lesson_word_count, step.wordCount)
-        }
-
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 2.dp),
-            contentAlignment = Alignment.Center,
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f),
+                modifier = Modifier.size(44.dp),
+                shape = CircleShape,
+                color = badgeContainer,
+                contentColor = badgeContent,
             ) {
-                Text(
-                    text = headerText,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp),
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    if (isLocked) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    } else {
+                        Text(
+                            text = String.format(Locale.US, "%02d", step.orderIndex),
+                            style = EditorialTextStyles.Counter,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
             }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = titleText,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (isLocked) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+
+                    if (step.isCompleted && step.bestScore > 0) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = extended.successContainer,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.home_preview_score_badge, step.bestScore),
+                                style = EditorialTextStyles.Badge,
+                                color = extended.onSuccessContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = stringResource(R.string.home_lesson_word_count, step.wordCount),
+                    style = EditorialTextStyles.Counter,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    ChecklistStepPill(
+                        label = stringResource(R.string.home_step_lesson_label, step.orderIndex),
+                        icon = when {
+                            step.isStepLessonCompleted -> Icons.Default.Check
+                            step.isStepLessonUnlocked -> Icons.AutoMirrored.Rounded.MenuBook
+                            else -> Icons.Default.Lock
+                        },
+                        isHighlighted = step.isStepLessonUnlocked || step.isStepLessonCompleted,
+                        isCompleted = step.isStepLessonCompleted,
+                        isActive = activeTarget == ActivePathTarget.StepLesson(
+                            item.unitId,
+                            step.id,
+                            step.orderIndex,
+                        ),
+                        onClick = { onStepLessonClick(step) },
+                    )
+
+                    ChecklistStepPill(
+                        label = stringResource(R.string.home_step_quiz_label, step.orderIndex),
+                        icon = when {
+                            step.isCompleted -> Icons.Default.Check
+                            step.isUnlocked -> Icons.Default.PlayArrow
+                            else -> Icons.Default.Lock
+                        },
+                        isHighlighted = step.isUnlocked || step.isCompleted,
+                        isCompleted = step.isCompleted,
+                        isActive = activeTarget == ActivePathTarget.Quiz(
+                            item.unitId,
+                            step.id,
+                            step.orderIndex,
+                        ),
+                        onClick = { onQuizClick(step) },
+                    )
+                }
+            }
+
+            CircularStatusRing(
+                isCompleted = step.isCompleted,
+                isPartiallyDone = isPartiallyDone,
+                isLocked = isLocked,
+                accentColor = MaterialTheme.colorScheme.primary,
+            )
         }
-
-        val nodesTopY = headerOffsetPx.roundToInt()
-        val leftNodeX = (leftXPx - nodeColumnWidthPx / 2f).roundToInt()
-        val rightNodeX = (rightXPx - nodeColumnWidthPx / 2f).roundToInt()
-
-        StepLessonPathNode(
-            lesson = step,
-            isActive = activeTarget == ActivePathTarget.StepLesson(item.unitId, step.id, step.orderIndex),
-            onClick = { onStepLessonClick(step) },
-            modifier = Modifier
-                .offset { IntOffset(x = leftNodeX, y = nodesTopY) }
-                .width(NODE_COLUMN_WIDTH),
-        )
-
-        QuizPathNode(
-            lesson = step,
-            isActive = activeTarget == ActivePathTarget.Quiz(item.unitId, step.id, step.orderIndex),
-            onClick = { onQuizClick(step) },
-            modifier = Modifier
-                .offset { IntOffset(x = rightNodeX, y = nodesTopY) }
-                .width(NODE_COLUMN_WIDTH),
-        )
     }
 }
 
 @Composable
-private fun StepLessonPathNode(
-    lesson: LessonSummary,
+private fun ChecklistStepPill(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    isHighlighted: Boolean,
+    isCompleted: Boolean,
     isActive: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val extended = MandarinTheme.extendedColors
-    val unlocked = lesson.isStepLessonUnlocked
-    val completed = lesson.isStepLessonCompleted
-    val topFaceColor = if (unlocked || completed) extended.lessonNode else extended.neutralContainer
-    val shadowColor = if (unlocked || completed) extended.lessonNodeShadow else extended.neutralShadow
-    val iconTint = if (unlocked || completed) extended.onLessonNode else extended.neutral
-    val label = stringResource(R.string.home_step_lesson_label, lesson.orderIndex)
+    val bgColor = when {
+        isCompleted -> extended.successContainer.copy(alpha = 0.72f)
+        isActive -> MaterialTheme.colorScheme.primaryContainer
+        isHighlighted -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f)
+        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+    }
+    val fgColor = when {
+        isCompleted -> extended.onSuccessContainer
+        isActive -> MaterialTheme.colorScheme.onPrimaryContainer
+        isHighlighted -> MaterialTheme.colorScheme.onSurface
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val borderColor = when {
+        isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+        isCompleted -> extended.success.copy(alpha = 0.35f)
+        else -> extended.cardBorder
+    }
 
-    SinuousPathNode(
-        title = label,
-        icon = if (unlocked || completed) Icons.AutoMirrored.Rounded.MenuBook else Icons.Default.Lock,
-        iconContentDescription = label,
-        topFaceColor = topFaceColor,
-        shadowColor = shadowColor,
-        iconTint = iconTint,
-        activeAccentColor = extended.lessonNode,
-        isActive = isActive,
-        isTextHighlighted = unlocked || completed,
+    Surface(
         onClick = onClick,
-        badge = {
-            if (completed) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surface,
-                    shadowElevation = 2.dp,
-                    border = BorderStroke(width = 1.5.dp, color = extended.success),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = null,
-                        tint = extended.success,
-                        modifier = Modifier
-                            .padding(3.dp)
-                            .size(12.dp),
-                    )
-                }
-            }
-        },
-        modifier = modifier,
-    )
-}
-
-@Composable
-private fun QuizPathNode(
-    lesson: LessonSummary,
-    isActive: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val extended = MandarinTheme.extendedColors
-    val highlighted = lesson.isCompleted || lesson.isUnlocked
-    val topFaceColor = if (highlighted) extended.success else extended.neutralContainer
-    val shadowColor = if (highlighted) extended.successShadow else extended.neutralShadow
-    val iconTint = if (highlighted) extended.onSuccess else extended.neutral
-    val label = stringResource(R.string.home_step_quiz_label, lesson.orderIndex)
-
-    SinuousPathNode(
-        title = label,
-        icon = when {
-            lesson.isCompleted -> Icons.Default.Check
-            lesson.isUnlocked -> Icons.Default.PlayArrow
-            else -> Icons.Default.Lock
-        },
-        iconContentDescription = label,
-        topFaceColor = topFaceColor,
-        shadowColor = shadowColor,
-        iconTint = iconTint,
-        activeAccentColor = extended.success,
-        isActive = isActive,
-        isTextHighlighted = highlighted,
-        onClick = onClick,
-        badge = {
-            if (lesson.isCompleted && lesson.bestScore > 0) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    shadowElevation = 2.dp,
-                    border = BorderStroke(width = 1.dp, color = extended.success),
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_preview_score_badge, lesson.bestScore),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = extended.success,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-                    )
-                }
-            }
-        },
-        modifier = modifier,
-    )
-}
-
-@Composable
-private fun SinuousPathNode(
-    title: String,
-    icon: ImageVector,
-    iconContentDescription: String,
-    topFaceColor: Color,
-    shadowColor: Color,
-    iconTint: Color,
-    activeAccentColor: Color,
-    isActive: Boolean,
-    isTextHighlighted: Boolean,
-    onClick: () -> Unit,
-    badge: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val pressOffset by animateDpAsState(
-        targetValue = if (isPressed) 4.dp else 0.dp,
-        label = "node_press",
-    )
-
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
+        shape = RoundedCornerShape(50),
+        color = bgColor,
+        contentColor = fgColor,
+        border = BorderStroke(1.dp, borderColor),
     ) {
-        Box(
-            modifier = Modifier.height(NODE_CENTER_OFFSET_BELOW_HEADER + NODE_DIAMETER / 2 + 12.dp),
-            contentAlignment = Alignment.TopCenter,
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            if (isActive) {
-                Surface(
-                    modifier = Modifier.padding(top = 0.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    shadowElevation = 3.dp,
-                    border = BorderStroke(width = 1.5.dp, color = activeAccentColor),
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_node_start_bubble),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = activeAccentColor,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .padding(top = NODE_CENTER_OFFSET_BELOW_HEADER - HALO_DIAMETER / 2)
-                        .size(HALO_DIAMETER)
-                        .clip(CircleShape)
-                        .border(
-                            width = 3.dp,
-                            color = activeAccentColor.copy(alpha = 0.35f),
-                            shape = CircleShape,
-                        ),
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .padding(top = NODE_CENTER_OFFSET_BELOW_HEADER - NODE_DIAMETER / 2 + SHADOW_DEPTH)
-                    .size(NODE_DIAMETER)
-                    .clip(CircleShape)
-                    .background(shadowColor),
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(13.dp),
             )
-
-            Box(
-                modifier = Modifier
-                    .padding(top = NODE_CENTER_OFFSET_BELOW_HEADER - NODE_DIAMETER / 2 + pressOffset)
-                    .size(NODE_DIAMETER)
-                    .clip(CircleShape)
-                    .background(topFaceColor)
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        onClick = onClick,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = iconContentDescription,
-                    tint = iconTint,
-                    modifier = Modifier.size(30.dp),
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 0.dp),
-            ) {
-                badge()
-            }
+            Text(
+                text = label,
+                style = EditorialTextStyles.Badge,
+                fontWeight = if (isActive || isCompleted) FontWeight.Bold else FontWeight.Medium,
+            )
         }
-
-        Spacer(modifier = Modifier.height(2.dp))
-
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-            color = if (isTextHighlighted) {
-                MaterialTheme.colorScheme.onBackground
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
     }
 }

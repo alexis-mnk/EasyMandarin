@@ -31,7 +31,8 @@ class HomeViewModel(
     val uiState: StateFlow<HomeUiState> = combine(
         homeDataFlow,
         repository.observeIsSeeding(),
-    ) { data, isSeeding ->
+        repository.observeCollapsedUnitIds(),
+    ) { data, isSeeding, collapsedUnitIds ->
         HomeUiState(
             isLoading = false,
             isSeeding = isSeeding,
@@ -42,6 +43,7 @@ class HomeViewModel(
             totalWordsCount = data.totalWordsCount,
             dueWordsCount = data.dueWordsCount,
             seenWordsCount = data.seenWordsCount,
+            collapsedUnitIds = collapsedUnitIds,
         )
     }
         .distinctUntilChanged()
@@ -54,6 +56,12 @@ class HomeViewModel(
     fun onSelectHskLevel(level: Int) {
         viewModelScope.launch {
             repository.setSelectedHskLevel(level)
+        }
+    }
+
+    fun onToggleUnitCollapsed(unitId: String) {
+        viewModelScope.launch {
+            repository.toggleUnitCollapsed(unitId)
         }
     }
 }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
@@ -17,6 +18,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.chinoisfacile.mandarin.R
+import com.chinoisfacile.mandarin.ui.theme.EditorialTextStyles
+import com.chinoisfacile.mandarin.ui.theme.MandarinTheme
 
 private val HSK_LEVELS = (1..6).toList()
 
@@ -56,15 +59,27 @@ fun HskLevelSelector(
             FilterChip(
                 selected = isSelected,
                 onClick = { onSelectLevel(level) },
+                shape = RoundedCornerShape(50),
                 label = {
                     Text(
                         text = stringResource(R.string.hsk_level_chip, level),
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        style = EditorialTextStyles.Badge,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                     )
                 },
                 colors = FilterChipDefaults.filterChipColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = isSelected,
+                    borderColor = MandarinTheme.extendedColors.cardBorder,
+                    selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                    borderWidth = 1.dp,
+                    selectedBorderWidth = 1.dp,
                 ),
             )
         }

@@ -10,6 +10,7 @@ import com.chinoisfacile.mandarin.data.cloud.SupabaseCloudBackupRepository
 import com.chinoisfacile.mandarin.data.local.AppDatabase
 import com.chinoisfacile.mandarin.data.local.CatalogSeeder
 import com.chinoisfacile.mandarin.data.local.GrammarNotesLoader
+import com.chinoisfacile.mandarin.data.local.LocalBackupStorage
 import com.chinoisfacile.mandarin.data.local.UserPreferencesDataStore
 import com.chinoisfacile.mandarin.data.repository.MandarinRepository
 import com.chinoisfacile.mandarin.domain.audio.AudioPlayer
@@ -19,16 +20,23 @@ import com.chinoisfacile.mandarin.domain.audio.SoundEffects
 import com.chinoisfacile.mandarin.domain.lesson.ExerciseGenerator
 import com.chinoisfacile.mandarin.domain.srs.Sm2Scheduler
 import com.chinoisfacile.mandarin.domain.srs.StreakCalculator
+import com.chinoisfacile.mandarin.domain.time.StudyTimeTracker
 import com.chinoisfacile.mandarin.ui.home.HomeViewModel
 import com.chinoisfacile.mandarin.ui.lesson.LessonViewModel
 import com.chinoisfacile.mandarin.ui.lexicon.LexiconViewModel
 import com.chinoisfacile.mandarin.ui.settings.SettingsViewModel
 import com.chinoisfacile.mandarin.ui.stats.StatsViewModel
 import com.chinoisfacile.mandarin.ui.steplesson.StepLessonViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 
 class AppContainer(context: Context) {
 
     private val appContext = context.applicationContext
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val database: AppDatabase by lazy {
         Room.databaseBuilder(
@@ -36,6 +44,7 @@ class AppContainer(context: Context) {
             AppDatabase::class.java,
             "chinois_facile.db",
         )
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_3_4)
             .fallbackToDestructiveMigration()
             .build()
     }
@@ -96,6 +105,17 @@ class AppContainer(context: Context) {
         }
     }
 
+    val studyTimeTracker: StudyTimeTracker by lazy {
+        StudyTimeTracker(
+            onPersistDuration = repository::recordStudyTime,
+            scope = appScope,
+        )
+    }
+
+    val localBackupStorage: LocalBackupStorage by lazy {
+        LocalBackupStorage(appContext)
+    }
+
     @Volatile
     private var audioInitialized = false
 
@@ -119,6 +139,8 @@ class AppContainer(context: Context) {
     }
 
     fun release() {
+        studyTimeTracker.onBackground()
+        appScope.cancel()
         if (audioInitialized) {
             audioPlayer.release()
         }
@@ -154,7 +176,14 @@ class AppContainer(context: Context) {
     fun settingsViewModelFactory(): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return SettingsViewModel(repository, soundEffects, cloudBackupRepository) as T
+            return SettingsViewModel(
+                repository = repository,
+                soundEffects = soundEffects,
+                cloudBackupRepository = cloudBackupRepository,
+                localBackupStorage = localBackupStorage,
+                onFlushStudyTime = studyTimeTracker::flushNow,
+                onResetStudyTimeBuffer = studyTimeTracker::resetPendingBuffer,
+            ) as T
         }
     }
 

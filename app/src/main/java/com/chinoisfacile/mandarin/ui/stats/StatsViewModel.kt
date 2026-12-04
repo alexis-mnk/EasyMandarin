@@ -3,6 +3,8 @@ package com.chinoisfacile.mandarin.ui.stats
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.chinoisfacile.mandarin.data.repository.MandarinRepository
+import com.chinoisfacile.mandarin.domain.time.StudyTimeAggregator
+import com.chinoisfacile.mandarin.domain.time.StudyTimePeriod
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -17,6 +19,7 @@ class StatsViewModel(
 ) : ViewModel() {
 
     private val overviewFocusOverride = MutableStateFlow<Int?>(null)
+    private val selectedStudyTimePeriod = MutableStateFlow(StudyTimePeriod.TODAY)
 
     init {
         viewModelScope.launch {
@@ -27,10 +30,16 @@ class StatsViewModel(
     val uiState: StateFlow<StatsUiState> = combine(
         repository.observeGlobalStatsOverview(),
         overviewFocusOverride,
-    ) { overview, overrideLevel ->
+        selectedStudyTimePeriod,
+    ) { overview, overrideLevel, studyTimePeriod ->
         val resolvedFocusLevel = overrideLevel
             ?.let { target -> overview.levels.firstOrNull { it.hskLevel == target } }
             ?: overview.focusLevel
+        val studyTimeSummary = StudyTimeAggregator.summarize(
+            entries = overview.dailyStudyTime,
+            period = studyTimePeriod,
+        )
+        val totalStudyTimeSeconds = StudyTimeAggregator.totalAllTimeSeconds(overview.dailyStudyTime)
 
         StatsUiState(
             isLoading = false,
@@ -46,6 +55,9 @@ class StatsViewModel(
             focusLevel = resolvedFocusLevel,
             quickReviewTargetLevel = overview.quickReviewTargetLevel,
             levelsWithDueCount = overview.levelsWithDueCount,
+            selectedStudyTimePeriod = studyTimePeriod,
+            studyTimeSummary = studyTimeSummary,
+            totalStudyTimeSeconds = totalStudyTimeSeconds,
         )
     }
         .flowOn(Dispatchers.Default)
@@ -57,6 +69,10 @@ class StatsViewModel(
 
     fun onSelectOverviewFocusLevel(level: Int) {
         overviewFocusOverride.value = level.coerceIn(1, 6)
+    }
+
+    fun onSelectStudyTimePeriod(period: StudyTimePeriod) {
+        selectedStudyTimePeriod.value = period
     }
 
     fun onSelectHskLevel(level: Int) {

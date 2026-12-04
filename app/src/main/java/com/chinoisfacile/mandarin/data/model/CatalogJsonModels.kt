@@ -2,6 +2,7 @@ package com.chinoisfacile.mandarin.data.model
 
 import androidx.compose.runtime.Immutable
 import com.chinoisfacile.mandarin.domain.srs.StudyDayStatus
+import com.chinoisfacile.mandarin.domain.time.DailyStudyTime
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -128,6 +129,7 @@ data class GlobalStatsOverview(
     val focusLevel: HskLevelMastery? = null,
     val quickReviewTargetLevel: Int? = null,
     val levelsWithDueCount: Int = 0,
+    val dailyStudyTime: List<DailyStudyTime> = emptyList(),
 )
 
 @Immutable
