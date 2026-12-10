@@ -151,6 +151,10 @@ class MandarinRepository(
         preferences.toggleUnitCollapsed(unitId)
     }
 
+    suspend fun setUnitCollapsed(unitId: String, collapsed: Boolean) {
+        preferences.setUnitCollapsed(unitId, collapsed)
+    }
+
     fun observeHomeData(
         hskLevel: Int,
         todayEpochDay: Long = LocalDate.now().toEpochDay(),

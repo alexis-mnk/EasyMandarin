@@ -20,9 +20,10 @@ import kotlinx.coroutines.flow.map
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_preferences")
 
-class UserPreferencesDataStore(context: Context) {
-
-    private val dataStore = context.applicationContext.dataStore
+class UserPreferencesDataStore internal constructor(
+    private val dataStore: DataStore<Preferences>,
+) {
+    constructor(context: Context) : this(context.applicationContext.dataStore)
 
     val showPinyinByDefault: Flow<Boolean> = dataStore.data
         .map { prefs -> prefs[KEY_SHOW_PINYIN_BY_DEFAULT] ?: true }
@@ -152,6 +153,17 @@ class UserPreferencesDataStore(context: Context) {
         }
     }
 
+    suspend fun setUnitCollapsed(unitId: String, collapsed: Boolean) {
+        dataStore.edit { prefs ->
+            val current = prefs[KEY_COLLAPSED_UNIT_IDS] ?: emptySet()
+            prefs[KEY_COLLAPSED_UNIT_IDS] = if (collapsed) {
+                current + unitId
+            } else {
+                current - unitId
+            }
+        }
+    }
+
     suspend fun clearCompletedStepLessons() {
         dataStore.edit { prefs ->
             prefs.remove(KEY_COMPLETED_STEP_LESSONS)
@@ -247,28 +259,31 @@ class UserPreferencesDataStore(context: Context) {
         }
     }
 
-    private companion object {
-        const val MIN_HSK_LEVEL = 1
-        const val MAX_HSK_LEVEL = 6
-        const val DEFAULT_HSK_LEVEL = 1
-        const val MAX_RETAINED_STUDY_DAYS = 30L
+    companion object {
+        private const val MIN_HSK_LEVEL = 1
+        private const val MAX_HSK_LEVEL = 6
+        private const val DEFAULT_HSK_LEVEL = 1
+        private const val MAX_RETAINED_STUDY_DAYS = 30L
 
-        val KEY_SHOW_PINYIN_BY_DEFAULT = booleanPreferencesKey("show_pinyin_by_default")
-        val KEY_TONE_COLORS_ENABLED = booleanPreferencesKey("tone_colors_enabled")
-        val KEY_SOUND_EFFECTS_ENABLED = booleanPreferencesKey("sound_effects_enabled")
-        val KEY_SELECTED_HSK_LEVEL = intPreferencesKey("selected_hsk_level")
-        val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
-        val KEY_LEXICON_VIEW_MODE = stringPreferencesKey("lexicon_view_mode")
-        val KEY_COMPLETED_STEP_LESSONS = stringSetPreferencesKey("completed_step_lessons")
-        val KEY_COLLAPSED_UNIT_IDS = stringSetPreferencesKey("collapsed_unit_ids")
-        val KEY_LEGACY_COMPLETED_UNIT_LESSONS = stringSetPreferencesKey("completed_unit_lessons")
-        val KEY_LEGACY_SEEDED_CATALOG_VERSION = intPreferencesKey("seeded_catalog_version")
-        val KEY_STUDY_EPOCH_DAYS = stringSetPreferencesKey("study_epoch_days")
-        val KEY_SESSION_ACCURACY_SUM = intPreferencesKey("session_accuracy_sum")
-        val KEY_SESSION_ACCURACY_COUNT = intPreferencesKey("session_accuracy_count")
-        val KEY_CLOUD_LAST_SYNCED_AT = longPreferencesKey("cloud_last_synced_at_millis")
+        private val KEY_SHOW_PINYIN_BY_DEFAULT = booleanPreferencesKey("show_pinyin_by_default")
+        private val KEY_TONE_COLORS_ENABLED = booleanPreferencesKey("tone_colors_enabled")
+        private val KEY_SOUND_EFFECTS_ENABLED = booleanPreferencesKey("sound_effects_enabled")
+        private val KEY_SELECTED_HSK_LEVEL = intPreferencesKey("selected_hsk_level")
+        private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
+        private val KEY_LEXICON_VIEW_MODE = stringPreferencesKey("lexicon_view_mode")
+        private val KEY_COMPLETED_STEP_LESSONS = stringSetPreferencesKey("completed_step_lessons")
+        private val KEY_COLLAPSED_UNIT_IDS = stringSetPreferencesKey("collapsed_unit_ids")
+        private val KEY_LEGACY_COMPLETED_UNIT_LESSONS = stringSetPreferencesKey("completed_unit_lessons")
+        private val KEY_LEGACY_SEEDED_CATALOG_VERSION = intPreferencesKey("seeded_catalog_version")
+        private val KEY_STUDY_EPOCH_DAYS = stringSetPreferencesKey("study_epoch_days")
+        private val KEY_SESSION_ACCURACY_SUM = intPreferencesKey("session_accuracy_sum")
+        private val KEY_SESSION_ACCURACY_COUNT = intPreferencesKey("session_accuracy_count")
+        private val KEY_CLOUD_LAST_SYNCED_AT = longPreferencesKey("cloud_last_synced_at_millis")
 
-        fun seededCatalogVersionKey(hskLevel: Int): Preferences.Key<Int> =
+        private fun seededCatalogVersionKey(hskLevel: Int): Preferences.Key<Int> =
             intPreferencesKey("seeded_catalog_version_hsk_$hskLevel")
+
+        fun collapsedUnitKey(hskLevel: Int, unitId: String): String =
+            if (unitId.startsWith("hsk${hskLevel}_")) unitId else "hsk${hskLevel}_unit_$unitId"
     }
 }

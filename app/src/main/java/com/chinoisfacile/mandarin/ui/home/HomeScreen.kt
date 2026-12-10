@@ -1,8 +1,7 @@
 package com.chinoisfacile.mandarin.ui.home
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -17,9 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,8 +28,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +36,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -58,10 +54,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.chinoisfacile.mandarin.R
+import com.chinoisfacile.mandarin.data.local.UserPreferencesDataStore
 import com.chinoisfacile.mandarin.data.model.LessonSummary
 import com.chinoisfacile.mandarin.domain.progression.ActivePathTarget
-import com.chinoisfacile.mandarin.domain.progression.HomePathFlattener
-import com.chinoisfacile.mandarin.domain.progression.HomePathItem
 import com.chinoisfacile.mandarin.domain.progression.UnitProgressionResolver
 import com.chinoisfacile.mandarin.ui.components.HskLevelSelector
 import com.chinoisfacile.mandarin.ui.theme.DarkSurfaceElevated
@@ -106,14 +101,6 @@ fun HomeScreen(
     }
 
     val showQuickReview = uiState.isQuickReviewAvailable
-    val pathItems = remember(uiState.units) {
-        HomePathFlattener.flatten(uiState.units)
-    }
-    val visiblePathItems = remember(pathItems, uiState.collapsedUnitIds) {
-        pathItems.filter { item ->
-            item !is HomePathItem.StepRow || item.unitId !in uiState.collapsedUnitIds
-        }
-    }
     val activeTarget = remember(uiState.units) {
         UnitProgressionResolver.findActiveTarget(uiState.units)
     }
@@ -126,24 +113,26 @@ fun HomeScreen(
         }
     }
     val showQuickActions = activeTarget != null || showQuickReview
-    val activeStepKey = HomePathFlattener.activeStepKey(activeTarget)
-    val activeStepItemIndex = remember(visiblePathItems, activeTarget, uiState.isSeeding, showQuickActions) {
-        val headerCount = (if (uiState.isSeeding) 1 else 0) + 2 + (if (showQuickActions) 1 else 0)
-        HomePathFlattener.findActiveItemIndex(
-            items = visiblePathItems,
-            activeTarget = activeTarget,
-            headerItemCount = headerCount,
-        )
-    }
-    val showResumeFab by remember(activeStepItemIndex, activeStepKey) {
-        derivedStateOf {
-            if (activeStepItemIndex < 0 || activeStepKey == null) return@derivedStateOf false
-            listState.layoutInfo.visibleItemsInfo.none { it.key == activeStepKey }
-        }
-    }
-    val isFabExpanded by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 40
+
+    val onLessonCardClick = remember<(LessonSummary) -> Unit>(context, coroutineScope, snackbarHostState) {
+        { clickedLesson ->
+            val isLessonUnlocked = clickedLesson.isUnlocked ||
+                clickedLesson.isCompleted ||
+                clickedLesson.isStepLessonUnlocked ||
+                clickedLesson.isStepLessonCompleted
+            if (isLessonUnlocked) {
+                previewTarget = clickedLesson
+            } else {
+                val previousQuizOrder = (clickedLesson.orderIndex - 1).coerceAtLeast(1)
+                val message = context.getString(
+                    R.string.home_step_lesson_locked,
+                    previousQuizOrder,
+                )
+                coroutineScope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(message)
+                }
+            }
         }
     }
 
@@ -156,15 +145,16 @@ fun HomeScreen(
         )
     }
 
+    val backgroundColor = MaterialTheme.colorScheme.background
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(backgroundColor),
     ) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 18.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
         ) {
             if (uiState.isSeeding) {
                 item(key = "seeding_banner", contentType = "seeding_banner") {
@@ -234,91 +224,68 @@ fun HomeScreen(
                 }
             }
 
-            items(
-                items = visiblePathItems,
-                key = { it.key },
-                contentType = { it.contentType },
-            ) { pathItem ->
-                when (pathItem) {
-                    is HomePathItem.UnitHeader -> {
-                        UnitBanner(
-                            unit = pathItem.unit,
-                            isCollapsed = pathItem.unit.id in uiState.collapsedUnitIds,
-                            onToggleCollapse = { viewModel.onToggleUnitCollapsed(pathItem.unit.id) },
-                            modifier = Modifier
-                                .padding(horizontal = 20.dp)
-                                .padding(
-                                    top = if (pathItem.isFirstUnit) 4.dp else 22.dp,
-                                    bottom = 10.dp,
-                                ),
-                        )
-                    }
-
-                    is HomePathItem.StepRow -> {
-                        StepPathRow(
-                            item = pathItem,
-                            activeTarget = activeTarget,
-                            onStepLessonClick = { clickedStep ->
-                                if (clickedStep.isStepLessonUnlocked || clickedStep.isStepLessonCompleted) {
-                                    onOpenStepLesson(clickedStep.id)
-                                } else {
-                                    val previousQuizOrder = (clickedStep.orderIndex - 1).coerceAtLeast(1)
-                                    val message = context.getString(
-                                        R.string.home_step_lesson_locked,
-                                        previousQuizOrder,
-                                    )
-                                    coroutineScope.launch {
-                                        snackbarHostState.currentSnackbarData?.dismiss()
-                                        snackbarHostState.showSnackbar(message)
-                                    }
-                                }
-                            },
-                            onQuizClick = { lesson -> previewTarget = lesson },
-                            modifier = Modifier
-                                .padding(horizontal = 20.dp)
-                                .padding(bottom = 10.dp),
-                        )
+            itemsIndexed(
+                items = uiState.units,
+                key = { _, unit ->
+                    UserPreferencesDataStore.collapsedUnitKey(
+                        hskLevel = uiState.selectedHskLevel,
+                        unitId = unit.id,
+                    )
+                },
+                contentType = { _, _ -> "unit_carousel_section" },
+            ) { index, unit ->
+                val unitKey = remember(uiState.selectedHskLevel, unit.id) {
+                    UserPreferencesDataStore.collapsedUnitKey(
+                        hskLevel = uiState.selectedHskLevel,
+                        unitId = unit.id,
+                    )
+                }
+                val isExpanded = unitKey !in uiState.collapsedUnitIds
+                val activeLessonId = remember(unit.lessons, activeTarget?.lessonId) {
+                    activeTarget?.lessonId?.takeIf { targetId ->
+                        unit.lessons.any { it.id == targetId }
                     }
                 }
+                val onToggleCollapse = remember(unitKey, viewModel) {
+                    { viewModel.onToggleUnitCollapsed(unitKey) }
+                }
+
+                UnitCarouselSection(
+                    unit = unit,
+                    isExpanded = isExpanded,
+                    onToggleCollapse = onToggleCollapse,
+                    activeLessonId = activeLessonId,
+                    onLessonClick = onLessonCardClick,
+                    modifier = Modifier
+                        .animateItem(
+                            placementSpec = tween(
+                                durationMillis = UNIT_ACCORDION_DURATION_MS,
+                                easing = FastOutSlowInEasing,
+                            ),
+                        )
+                        .padding(
+                            top = if (index == 0) 2.dp else 0.dp,
+                            bottom = if (isExpanded) 4.dp else 8.dp,
+                        ),
+                )
             }
         }
 
-        AnimatedVisibility(
-            visible = showResumeFab,
-            enter = fadeIn(),
-            exit = fadeOut(),
+        Box(
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(20.dp),
-        ) {
-            val extended = MandarinTheme.extendedColors
-            ExtendedFloatingActionButton(
-                expanded = isFabExpanded,
-                onClick = {
-                    if (activeStepItemIndex >= 0) {
-                        coroutineScope.launch {
-                            listState.animateScrollToItem(activeStepItemIndex)
-                        }
-                    }
-                },
-                shape = RoundedCornerShape(50),
-                containerColor = extended.ctaContainer,
-                contentColor = extended.onCtaContainer,
-                elevation = FloatingActionButtonDefaults.elevation(
-                    defaultElevation = 1.dp,
-                    pressedElevation = 2.dp,
+                .fillMaxWidth()
+                .height(18.dp)
+                .align(Alignment.TopCenter)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            backgroundColor,
+                            backgroundColor.copy(alpha = 0.85f),
+                            Color.Transparent,
+                        ),
+                    ),
                 ),
-                icon = {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = stringResource(R.string.home_jump_to_active),
-                    )
-                },
-                text = {
-                    Text(text = stringResource(R.string.home_jump_to_active))
-                },
-            )
-        }
+        )
 
         SnackbarHost(
             hostState = snackbarHostState,
